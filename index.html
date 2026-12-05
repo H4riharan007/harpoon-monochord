@@ -20,13 +20,14 @@
       </div>
       <div class="header-actions">
         <span class="sky-status"><span class="status-dot"></span> CALM SKIES</span>
+        <button class="icon-button" id="menu-button" aria-label="Open main menu" title="Main menu">☰</button>
         <button class="icon-button" id="pause-button" aria-label="Pause game" title="Pause (Esc)">Ⅱ</button>
         <button class="icon-button sound-button" id="sound-toggle" aria-label="Mute game sounds" title="Mute game sounds">♪</button>
         <button class="icon-button restart-button" id="restart-button" aria-label="Restart phase" title="Restart (R)">↻</button>
       </div>
     </header>
 
-    <section class="game-layout" aria-label="First Flight game">
+    <section class="game-layout" aria-label="Game area">
       <aside class="sidebar">
         <section class="panel mission-panel">
           <div class="panel-kicker"><span class="kicker-icon">✳</span> YOUR FLIGHT PLAN</div>
@@ -52,6 +53,7 @@
           <div class="panel-kicker"><span class="kicker-icon">⌖</span> YOUR EXPLORER</div>
           <div class="position-row"><span>Position</span><strong id="player-position">STARTING ISLAND</strong></div>
           <div class="position-row"><span>Checkpoint</span><strong id="checkpoint-status">START</strong></div>
+          <div class="position-row"><span>Sky conditions</span><strong id="hazard-status">CLEAR</strong></div>
           <div class="position-row"><span>Wind chimes</span><strong id="chime-count">0 / 3</strong></div>
           <div class="position-row"><span>Controls</span><span class="control-keys"><kbd>A</kbd><kbd>D</kbd> move <kbd>SPACE</kbd> jump</span></div>
           <div class="position-row"><span>Interact</span><span class="control-keys"><kbd>E</kbd> winch</span></div>
@@ -77,14 +79,14 @@
           </div>
           <div class="scene-bottomline"><span id="scene-prompt">A gentle breeze carries you into the clouds.</span><span class="live-coordinates">ALT <b id="altitude">00</b></span></div>
           <div class="pause-overlay hidden" id="pause-overlay">
-            <div class="pause-card"><span class="pause-sparkle">✦</span><span class="eyebrow">TAKE YOUR TIME</span><h2>Flight paused</h2><p>The clouds will wait for you.</p><button class="primary-button" id="resume-button">Resume flight <span>→</span></button></div>
+            <div class="pause-card"><span class="pause-sparkle">✦</span><span class="eyebrow">TAKE YOUR TIME</span><h2>Flight paused</h2><p>The clouds will wait for you.</p><button class="primary-button" id="resume-button">Resume flight <span>→</span></button><button class="text-button" id="pause-restart-button">↻ &nbsp; Restart phase</button><button class="text-button" id="pause-settings-button">⚙ &nbsp; Settings</button><button class="text-button" id="pause-menu-button">⌂ &nbsp; Main menu</button></div>
           </div>
           <div class="victory-overlay hidden" id="victory-overlay">
             <div class="victory-card">
-              <span class="victory-kicker">A PERFECT FIRST FLIGHT</span>
+              <span class="victory-kicker" id="victory-kicker">A PERFECT FIRST FLIGHT</span>
               <div class="star-row" aria-label="Three stars">✦ <span>✦</span> ✦</div>
-              <h2>Phase 1<br><em>Completed!</em></h2>
-              <p>You found your footing, tuned the string, and made a friend of the sky.</p>
+              <h2><span id="completed-phase-label">Phase 1</span><br><em>Completed!</em></h2>
+              <p id="victory-copy">You found your footing, tuned the string, and made a friend of the sky.</p>
               <div class="score-row"><span>FLIGHT SCORE</span><strong id="completion-score">1,000</strong></div>
               <button class="primary-button" id="next-phase-button">Next Phase <span>→</span></button>
               <button class="text-button" id="replay-button">↻ &nbsp; Replay this phase</button>
@@ -97,6 +99,42 @@
     </section>
     <footer class="page-footer"><span>MADE FOR THE CURIOUS &nbsp;·&nbsp; ONE STRING AT A TIME</span><span>HARPoon MONOCHORD <b>✦</b></span></footer>
   </main>
+  <div class="menu-overlay" id="menu-overlay" aria-modal="true" role="dialog" aria-labelledby="menu-title">
+    <section class="menu-card">
+      <div class="menu-brand"><span class="brand-mark">✦</span><span class="eyebrow">A MUSICAL SKY ADVENTURE</span></div>
+      <h2 id="menu-title">Harpoon <em>Monochord</em></h2>
+      <div class="menu-view" data-menu-view="home">
+        <p class="menu-copy">Find your footing among the clouds. Tune the strings. Follow the whale-song home.</p>
+        <button class="primary-button" data-menu-action="start">Begin your flight <span>→</span></button>
+        <button class="menu-button" data-menu-action="levels">Choose a phase <span>✦</span></button>
+        <button class="menu-button" data-menu-action="howto">How to play <span>⌘</span></button>
+        <button class="menu-button" data-menu-action="settings">Settings <span>⚙</span></button>
+        <button class="menu-button" data-menu-action="credits">Credits <span>✧</span></button>
+      </div>
+      <div class="menu-view hidden" data-menu-view="levels">
+        <p class="menu-copy">Five skies, twenty flights. Complete each phase to chart the next.</p>
+        <div class="level-grid" id="level-grid"></div>
+        <button class="text-button menu-back" data-menu-action="home">← &nbsp; Back</button>
+      </div>
+      <div class="menu-view hidden" data-menu-view="howto">
+        <p class="menu-copy">Walk the islands, leap across gaps, and tune each string until its divisions match the target. Near a winch, press E to begin; guide the marker with A/D, then press E to lock the ratio.</p>
+        <div class="howto-controls"><span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> Move</span><span><kbd>SPACE</kbd> / <kbd>W</kbd> Jump</span><span><kbd>E</kbd> Interact / lock string</span><span><kbd>R</kbd> Restart · <kbd>ESC</kbd> Pause</span></div>
+        <button class="text-button menu-back" data-menu-action="home">← &nbsp; Back</button>
+      </div>
+      <div class="menu-view hidden" data-menu-view="settings">
+        <label class="setting-row">Master volume <input id="master-volume" type="range" min="0" max="100" value="60"><output id="master-volume-value">60%</output></label>
+        <label class="setting-row">Sound effects <input id="sfx-volume" type="range" min="0" max="100" value="70"><output id="sfx-volume-value">70%</output></label>
+        <label class="setting-row">Music <input id="music-volume" type="range" min="0" max="100" value="24"><output id="music-volume-value">24%</output></label>
+        <button class="menu-button" id="settings-mute">Mute all sound</button>
+        <p class="menu-copy">Your audio preferences are saved on this device.</p>
+        <button class="text-button menu-back" data-menu-action="back">← &nbsp; Back</button>
+      </div>
+      <div class="menu-view hidden" data-menu-view="credits">
+        <p class="menu-copy">A little courage goes a long way up here.<br><br>Made with curiosity, canvas, and a fondness for sky-whales.<br><br>Game design & development · Hariharan S</p>
+        <button class="text-button menu-back" data-menu-action="home">← &nbsp; Back</button>
+      </div>
+    </section>
+  </div>
   <script src="script.js"></script>
 </body>
 </html>

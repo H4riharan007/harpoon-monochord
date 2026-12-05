@@ -15,6 +15,7 @@
     winchStatus: document.getElementById("winch-status"),
     playerPosition: document.getElementById("player-position"),
     checkpointStatus: document.getElementById("checkpoint-status"),
+    hazardStatus: document.getElementById("hazard-status"),
     chimeCount: document.getElementById("chime-count"),
     windArrow: document.getElementById("wind-arrow"),
     windState: document.getElementById("wind-state"),
@@ -32,7 +33,20 @@
     phaseMeta: document.getElementById("phase-meta"),
     phaseName: document.getElementById("phase-name"),
     targetRatio: document.getElementById("target-ratio"),
-    meterTarget: document.querySelector(".meter-target")
+    meterTarget: document.querySelector(".meter-target"),
+    victoryKicker: document.getElementById("victory-kicker"),
+    victoryCopy: document.getElementById("victory-copy"),
+    completedPhaseLabel: document.getElementById("completed-phase-label"),
+    menuButton: document.getElementById("menu-button"),
+    menuOverlay: document.getElementById("menu-overlay"),
+    levelGrid: document.getElementById("level-grid"),
+    masterVolume: document.getElementById("master-volume"),
+    sfxVolume: document.getElementById("sfx-volume"),
+    musicVolume: document.getElementById("music-volume"),
+    masterValue: document.getElementById("master-volume-value"),
+    sfxValue: document.getElementById("sfx-volume-value"),
+    musicValue: document.getElementById("music-volume-value"),
+    settingsMute: document.getElementById("settings-mute")
   };
 
   const WORLD = { width: 1100, height: 600, gravity: 1550, moveSpeed: 245, jumpSpeed: 560 };
@@ -45,9 +59,14 @@
       phaseCount: 20,
       name: "First Flight",
       target: { left: 1, right: 2 },
+      puzzles: [{ left: 1, right: 2 }],
       initialDivision: .5,
       start: { x: 120, y: 430 },
       winch: { x: 814, y: 465 },
+      sky: { top: "#add7e2", middle: "#c8e5e5", bottom: "#f1e7d0" },
+      windStrength: 16,
+      hazards: { spotlight: false, cable: false, weight: false },
+      victory: { kicker: "A PERFECT FIRST FLIGHT", message: "You found your footing, tuned the string, and made a friend of the sky." },
       landmarks: { exploreX: 260, bridgeLeft: 345, bridgeRight: 735, bridgeTop: 402, assemblyX: 790, checkpointX: 410 },
       objectives: [
         { label: "Explore the starting platform" },
@@ -74,15 +93,245 @@
         { x: 528, y: 374, phase: 2.1 },
         { x: 986, y: 391, phase: 4.2 }
       ]
+    },
+    {
+      level: 1,
+      phase: 2,
+      phaseCount: 20,
+      name: "Bridge Introduction",
+      mechanics: { bridgeLesson: true },
+      movingBridge: true,
+      target: { left: 1, right: 3 },
+      puzzles: [{ left: 1, right: 3 }],
+      initialDivision: .5,
+      start: { x: 105, y: 430 },
+      winch: { x: 850, y: 465 },
+      sky: { top: "#a8cfdf", middle: "#bddde7", bottom: "#e9e3d5" },
+      windStrength: 22,
+      hazards: { spotlight: false, cable: false, weight: false },
+      victory: { kicker: "A STEADY HAND IN THE WIND", message: "You crossed the cloud gap and found the calm in the crosswind." },
+      landmarks: { exploreX: 220, bridgeLeft: 315, bridgeRight: 775, bridgeTop: 398, assemblyX: 835, checkpointX: 425 },
+      objectives: [
+        { label: "Explore the breezy dock" },
+        { label: "Board the moving bridge shuttle" },
+        { label: "Reach the far-side winch" },
+        { label: "Wake up the winch", key: "E" },
+        { label: "Tune the string to 1 : 3" }
+      ],
+      completionMessages: [
+        "Breezy dock explored!",
+        "Moving bridge boarded!",
+        "Far-side winch found!",
+        "Winch activated!",
+        "String tuned to 1 : 3!"
+      ],
+      platforms: [
+        { x: -30, y: 470, width: 310, height: 150, kind: "island" },
+        { x: 315, y: 398, width: 460, height: 26, kind: "bridge" },
+        { x: 790, y: 465, width: 355, height: 160, kind: "island" },
+        { x: 970, y: 420, width: 150, height: 45, kind: "destination" }
+      ],
+      collectibles: [
+        { x: 250, y: 450, phase: .8 },
+        { x: 550, y: 369, phase: 2.8 },
+        { x: 1020, y: 391, phase: 5.1 }
+      ]
     }
   ];
-  let activePhase = PHASES[0];
+  const remainingPhaseNames = [
+    "The Monochord", "First Ratio Challenge",
+    "Moving Bridges", "Twin Monochords", "Balance Mechanism", "Bridge Master",
+    "The Watchtower", "Shadow Crossing", "Hidden Mechanisms", "Light and Sound",
+    "Unstable Winch", "Cable Failure", "Emergency Bridge", "The Final Mechanism",
+    "The Sky Whale Dock", "Three-String Challenge", "The Mechanical Storm", "The Master Monochord"
+  ];
+  const levelPalettes = [
+    { top: "#add7e2", middle: "#c8e5e5", bottom: "#f1e7d0" },
+    { top: "#a9c8dc", middle: "#c3dce2", bottom: "#eee2cf" },
+    { top: "#9bbcd5", middle: "#b7d5e0", bottom: "#e9e4d7" },
+    { top: "#a4b9d1", middle: "#c1d2dc", bottom: "#eadcc9" },
+    { top: "#94bdcf", middle: "#b6dadd", bottom: "#f2e3c9" }
+  ];
+  const laterRatios = [
+    [2, 3], [1, 4], [3, 4], [2, 5],
+    [1, 3], [2, 3], [3, 5], [1, 4],
+    [2, 5], [3, 4], [1, 5], [2, 3],
+    [3, 5], [1, 4], [2, 5], [3, 4],
+    [1, 5], [2, 3]
+  ];
+  const companionRatios = [[2, 3], [1, 4], [3, 5]];
+  for (let phaseNumber = 3; phaseNumber <= 20; phaseNumber++) {
+    const level = Math.ceil(phaseNumber / 4);
+    const phaseName = remainingPhaseNames[phaseNumber - 3];
+    const ratio = laterRatios[phaseNumber - 3];
+    const bridgeTop = 402 - (phaseNumber % 3) * 8;
+    const movingBridge = phaseNumber >= 5;
+    const preservePhaseSix = phaseNumber === 6;
+    const layoutVariant = phaseNumber % 4;
+    const bridgeWidth = movingBridge && !preservePhaseSix ? 250 : 390 + (phaseNumber % 4) * 24;
+    const bridgeLeft = preservePhaseSix
+      ? 310
+      : movingBridge
+        ? [310, 290, 280, 335][layoutVariant]
+        : 310;
+    const bridgePlatformX = preservePhaseSix ? 305 : bridgeLeft;
+    const startWidth = preservePhaseSix ? 335 : movingBridge ? [335, 310, 300, 365][layoutVariant] : 335;
+    const islandX = preservePhaseSix
+      ? 800
+      : movingBridge
+        ? [820, 800, 790, 830][layoutVariant]
+        : bridgeLeft + bridgeWidth + 15;
+    const bridgeRight = preservePhaseSix
+      ? bridgeLeft + 390 + (phaseNumber % 4) * 24
+      : movingBridge
+        ? islandX + 35
+        : bridgeLeft + bridgeWidth;
+    const winchX = preservePhaseSix ? 835 : movingBridge ? Math.max(835, islandX + 50) : 835;
+    const balanceChallenge = phaseNumber === 7;
+    const spotlightCount = phaseNumber >= 9
+      ? ([11, 12, 19, 20].includes(phaseNumber) ? 2 : 1)
+      : 0;
+    const cableRecovery = phaseNumber >= 13
+      ? Math.min(4, 1.8 + (phaseNumber - 13) * .35)
+      : 0;
+    const multiStringCount = [6, 8, 12, 16, 18, 19, 20].includes(phaseNumber)
+      ? (phaseNumber >= 18 ? 3 : 2)
+      : 1;
+    PHASES.push({
+      level,
+      phase: phaseNumber,
+      phaseCount: 20,
+      name: phaseName,
+      target: { left: ratio[0], right: ratio[1] },
+      mechanics: {
+        stringLesson: phaseNumber === 3,
+        balanceChallenge,
+        spotlightCount,
+        spotlightEscape: [10, 12, 19].includes(phaseNumber),
+        cableRecovery,
+        storm: phaseNumber >= 19
+      },
+      puzzles: Array.from({ length: multiStringCount }, (_, index) => {
+        const target = index === 0 ? ratio : companionRatios[(phaseNumber + index) % companionRatios.length];
+        return { left: target[0], right: target[1] };
+      }),
+      initialDivision: .5,
+      start: { x: 95 + (phaseNumber % 3) * 12, y: 430 },
+      winch: { x: winchX, y: 465 },
+      sky: levelPalettes[level - 1],
+      windStrength: Math.min(34, 12 + level * 4 + phaseNumber % 4 * 3),
+      hazards: {
+        spotlight: spotlightCount > 0,
+        cable: phaseNumber >= 13,
+        weight: phaseNumber >= 5
+      },
+      victory: {
+        kicker: phaseNumber === 20 ? "THE MASTER MONOCHORD SINGS" : `LEVEL ${level} · ${phaseName.toUpperCase()}`,
+        message: phaseNumber === 20 ? "You brought the sky-whale's song into perfect harmony. The whole sky celebrates you." : `You mastered ${phaseName.toLowerCase()} and carried the melody onward.`
+      },
+      landmarks: {
+        exploreX: 225,
+        bridgeLeft: preservePhaseSix ? bridgeLeft : bridgePlatformX,
+        bridgeRight,
+        bridgeTop,
+        assemblyX: movingBridge ? winchX - 10 : 790,
+        checkpointX: bridgePlatformX + 70
+      },
+      objectives: [
+        { label: `Explore ${phaseName.toLowerCase()}` },
+        { label: phaseNumber === 5 || phaseNumber === 8 ? "Align and cross the movable bridge" : "Cross the suspended bridge" },
+        { label: multiStringCount > 1 ? `Reach ${multiStringCount} monochord strings` : "Reach the monochord assembly" },
+        { label: "Wake up the winch", key: "E" },
+        {
+          label: balanceChallenge
+              ? `Balance both scales and tune ${ratio[0]} : ${ratio[1]}`
+              : [10, 12, 19].includes(phaseNumber)
+                ? phaseNumber >= 19
+                  ? `Escape two spotlights and tune all ${multiStringCount} strings before the cable snaps`
+                  : multiStringCount > 1
+                    ? `Escape the spotlight and tune all ${multiStringCount} strings`
+                    : `Escape the spotlight and tune ${ratio[0]} : ${ratio[1]}`
+                : phaseNumber >= 13 && multiStringCount > 1
+                  ? `Tune all ${multiStringCount} strings before the cable snaps`
+                  : phaseNumber >= 13
+                    ? `Tune ${ratio[0]} : ${ratio[1]} before the cable snaps`
+                    : multiStringCount > 1
+                      ? `Tune all ${multiStringCount} strings`
+                      : `Tune the string to ${ratio[0]} : ${ratio[1]}`
+        }
+      ],
+      completionMessages: [
+        "Dock explored!",
+        "Suspended bridge crossed!",
+        "Monochord assembly reached!",
+        "Winch activated!",
+        balanceChallenge
+            ? `Both scales balanced at ${ratio[0]} : ${ratio[1]}!`
+            : multiStringCount > 1
+              ? `All ${multiStringCount} strings harmonized!`
+              : `String tuned to ${ratio[0]} : ${ratio[1]}!`
+      ],
+      movingBridge,
+      platforms: movingBridge ? [
+        { x: -30, y: 470, width: startWidth, height: 150, kind: "island" },
+        { x: bridgePlatformX, y: bridgeTop, width: 250, height: 26, kind: "bridge" },
+        { x: islandX, y: 465, width: 1100 - islandX, height: 160, kind: "island" },
+        { x: islandX + 125, y: 420, width: 1100 - islandX - 125, height: 45, kind: "destination" }
+      ] : [
+        { x: -30, y: 470, width: 335, height: 150, kind: "island" },
+        { x: bridgeLeft, y: bridgeTop, width: bridgeWidth, height: 26, kind: "bridge" },
+        { x: bridgeRight + 15, y: 465, width: 1100 - bridgeRight, height: 160, kind: "island" },
+        { x: Math.max(850, bridgeRight + 45), y: 420, width: Math.max(110, 1100 - Math.max(850, bridgeRight + 45)), height: 45, kind: "destination" }
+      ],
+      collectibles: [
+        { x: phaseNumber <= 6 ? 255 : Math.max(255, bridgePlatformX - 35), y: 450, phase: phaseNumber * .3 },
+        { x: bridgeLeft + bridgeWidth * .5, y: bridgeTop - 28, phase: phaseNumber * .7 },
+        { x: 990, y: 391, phase: phaseNumber * .9 }
+      ]
+    });
+  }
+  const SAVE_KEY = "harpoon-monochord-progress-v2";
+  function readProgress() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (saved && Array.isArray(saved.unlocked) && saved.unlocked.includes(1)) {
+        const unlocked = saved.unlocked.filter(value => Number.isInteger(value) && value >= 1 && value <= 20);
+        const completed = saved.completed && typeof saved.completed === "object" ? saved.completed : {};
+        for (let phaseNumber = 1; phaseNumber < 20; phaseNumber++) {
+          if (completed[phaseNumber] && !unlocked.includes(phaseNumber + 1)) unlocked.push(phaseNumber + 1);
+        }
+        unlocked.sort((a, b) => a - b);
+        return {
+          unlocked,
+          completed,
+          bestTimes: saved.bestTimes && typeof saved.bestTimes === "object" ? saved.bestTimes : {},
+          checkpoints: saved.checkpoints && typeof saved.checkpoints === "object" ? saved.checkpoints : {},
+          current: Number.isInteger(saved.current) ? saved.current : 1,
+          gameComplete: saved.gameComplete === true
+        };
+      }
+    } catch (error) {
+      console.warn("Could not load saved game progress.", error);
+    }
+    return { unlocked: [1], completed: {}, bestTimes: {}, checkpoints: {}, current: 1, gameComplete: false };
+  }
+  let progress = readProgress();
+  let activePhase = PHASES.find(phase => phase.phase === progress.current && progress.unlocked.includes(phase.phase)) || PHASES[0];
+  progress.current = activePhase.phase;
   const OBJECTIVES = activePhase.objectives.length;
-  const PLAYER_START = activePhase.start;
+  let PLAYER_START = activePhase.start;
   const platforms = activePhase.platforms.map(platform => ({ ...platform }));
   const bridgeCarriage = { x: 497, y: 402, width: 86, height: 26, kind: "carriage" };
-  const collisionPlatforms = [...platforms, bridgeCarriage];
-  const player = { x: PLAYER_START.x, y: PLAYER_START.y, width: 28, height: 39, vx: 0, vy: 0, grounded: false, groundPlatform: null, facing: 1, walkTime: 0 };
+  const collisionPlatforms = [
+    ...platforms.filter(platform => !(activePhase.mechanics && activePhase.mechanics.bridgeLesson && platform.kind === "bridge")),
+    bridgeCarriage
+  ];
+  const savedCheckpoint = progress.checkpoints[activePhase.phase];
+  const player = {
+    x: savedCheckpoint ? savedCheckpoint.x : PLAYER_START.x,
+    y: savedCheckpoint ? savedCheckpoint.y : PLAYER_START.y,
+    width: 28, height: 39, vx: 0, vy: 0, grounded: false, groundPlatform: null, facing: 1, walkTime: 0
+  };
   const collectibles = activePhase.collectibles.map(chime => ({ ...chime, collected: false }));
   const clouds = [
     { x: 100, y: 104, scale: 1.0, speed: 5 },
@@ -93,20 +342,34 @@
   ];
   const keys = new Set();
   let audioContext = null;
+  let masterGain = null;
+  let effectsGain = null;
+  let musicGain = null;
+  let musicNodes = [];
   let audioMuted = false;
+  let previousMenuView = "home";
   const state = {
     completed: 0,
+    puzzleIndex: 0,
     tutorial: 0,
     tutorialElapsed: 0,
     jumpUsed: false,
     jumpBuffer: 0,
     coyoteTimer: 0,
     windForce: 0,
-    checkpoint: { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" },
+    spotlightExposure: 0,
+    spotlightCooldown: 0,
+    snappedCableCycle: -1,
+    cableBrokenUntil: 0,
+    balancePads: new Set(),
+    spotlightEscapeComplete: false,
+    finalPuzzleSolved: false,
+    nextPitchAt: 0,
+    checkpoint: savedCheckpoint || { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" },
     winchActive: false,
     tuning: false,
     tuned: false,
-    division: .5,
+    division: activePhase.initialDivision,
     paused: false,
     won: false,
     unlocked: false,
@@ -126,9 +389,11 @@
   ];
   function showTutorial(index) {
     state.tutorial = Math.max(0, Math.min(index, tutorials.length - 1));
-    ui.tutorialMessage.textContent = state.tutorial === 5
-      ? `Adjust the bridge to divide the string into a ${activePhase.target.left}:${activePhase.target.right} ratio.`
-      : tutorials[state.tutorial];
+    ui.tutorialMessage.textContent = state.tutorial === 5 && activePhase.mechanics && activePhase.mechanics.stringLesson
+      ? `A shorter string section sounds higher. Tune to ${currentPuzzle().left}:${currentPuzzle().right}.`
+      : state.tutorial === 5
+        ? `Adjust the bridge to divide the string into a ${currentPuzzle().left}:${currentPuzzle().right} ratio.`
+        : tutorials[state.tutorial];
     ui.tutorialStep.textContent = `${String(state.tutorial + 1).padStart(2, "0")} / ${String(tutorials.length).padStart(2, "0")}`;
     state.tutorialElapsed = 0;
   }
@@ -157,12 +422,116 @@
   function renderPhaseHeader() {
     ui.phaseMeta.innerHTML = `LEVEL ${activePhase.level} <i>•</i> PHASE ${activePhase.phase} OF ${activePhase.phaseCount}`;
     ui.phaseName.textContent = activePhase.name;
+    document.title = `Harpoon Monochord — ${activePhase.name}`;
     renderObjectives();
+  }
+
+  function currentPuzzle() {
+    return activePhase.puzzles[state.puzzleIndex] || activePhase.target;
+  }
+
+  function saveProgress() {
+    progress.current = activePhase.phase;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+    } catch (error) {
+      console.warn("Could not save game progress.", error);
+    }
+  }
+
+  function renderLevelGrid() {
+    ui.levelGrid.replaceChildren();
+    for (const phase of PHASES) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      card.disabled = !progress.unlocked.includes(phase.phase);
+      const title = document.createElement("strong");
+      title.textContent = `L${phase.level} · P${phase.phase} · ${phase.name}`;
+      const count = document.createElement("span");
+      count.textContent = progress.completed[phase.phase]
+        ? `COMPLETED · BEST ${progress.bestTimes[phase.phase] || "—"} SEC`
+        : phase.phase === activePhase.phase ? "CURRENT FLIGHT" : "PLAY PHASE";
+      const status = document.createElement("span");
+      status.className = "level-status";
+      status.textContent = card.disabled ? "LOCKED" : progress.completed[phase.phase] ? "REPLAY" : "UNLOCKED";
+      card.append(title, count, status);
+      card.addEventListener("click", () => {
+        if (!progress.unlocked.includes(phase.phase)) return;
+        activePhase = phase;
+        progress.current = activePhase.phase;
+        restart();
+        closeMenu();
+        setPrompt(`Now flying ${activePhase.name}.`);
+      });
+      ui.levelGrid.appendChild(card);
+    }
+  }
+
+  function showMenuView(name, fromView) {
+    if (fromView) previousMenuView = fromView;
+    document.querySelectorAll(".menu-view").forEach(view => {
+      view.classList.toggle("hidden", view.dataset.menuView !== name);
+    });
+    if (name === "levels") renderLevelGrid();
+    ui.menuOverlay.classList.remove("hidden");
+    state.paused = true;
+    keys.clear();
+  }
+
+  function closeMenu() {
+    ui.menuOverlay.classList.add("hidden");
+    state.paused = false;
+    ui.pauseOverlay.classList.add("hidden");
+  }
+
+  function loadPhaseWorld() {
+    PLAYER_START = activePhase.start;
+    platforms.splice(0, platforms.length, ...activePhase.platforms.map(platform => ({ ...platform })));
+    const solidPlatforms = activePhase.mechanics && activePhase.mechanics.bridgeLesson
+      ? platforms.filter(platform => platform.kind !== "bridge")
+      : platforms;
+    collisionPlatforms.splice(0, collisionPlatforms.length, ...solidPlatforms, bridgeCarriage);
+    const bridge = platforms.find(platform => platform.kind === "bridge");
+    bridgeCarriage.y = bridge.y;
+    collectibles.splice(0, collectibles.length, ...activePhase.collectibles.map(chime => ({ ...chime, collected: false })));
   }
 
   function syncBridgeCarriage() {
     const bridge = platforms.find(platform => platform.kind === "bridge");
+    if (activePhase.mechanics && activePhase.mechanics.bridgeLesson) {
+      const previousX = bridgeCarriage.x;
+      const island = platforms.find(platform => platform.kind === "island" && platform.x > bridge.x);
+      bridgeCarriage.width = 160;
+      const minX = bridge.x;
+      const maxX = island.x - bridgeCarriage.width;
+      bridgeCarriage.x = minX + (1 - Math.cos(state.time * .55)) * .5 * (maxX - minX);
+      bridgeCarriage.y = bridge.y;
+      const riderDelta = bridgeCarriage.x - previousX;
+      const previousPlayerX = player.x;
+      if (state.groundPlatform === bridgeCarriage) player.x += riderDelta;
+      ui.playerPosition.dataset.sync = `${previousX.toFixed(2)}>${bridgeCarriage.x.toFixed(2)};${riderDelta.toFixed(2)};${previousPlayerX.toFixed(2)}>${player.x.toFixed(2)}`;
+      return;
+    }
+    if (activePhase.movingBridge) {
+      const island = platforms.find(platform => platform.kind === "island" && platform.x > bridge.x);
+      if (state.cableBrokenUntil > state.time) {
+        bridgeCarriage.width = 88;
+        bridgeCarriage.x = bridge.x + bridge.width - bridgeCarriage.width / 2;
+        bridgeCarriage.y = bridge.y + 32;
+        return;
+      }
+      bridgeCarriage.width = 260;
+      const minX = bridge.x + bridge.width - 24;
+      const maxX = island.x - bridgeCarriage.width + 24;
+      const position = (state.division - .12) / .66;
+      bridgeCarriage.x = minX + (maxX - minX) * Math.max(0, Math.min(1, position));
+      bridgeCarriage.y = bridge.y;
+      return;
+    }
+    bridgeCarriage.width = 86;
     bridgeCarriage.x = bridge.x + state.division * bridge.width - bridgeCarriage.width / 2;
+    bridgeCarriage.y = bridge.y;
   }
 
   function advanceObjective() {
@@ -186,7 +555,25 @@
     state.score = Math.max(700, state.score - Math.max(0, Math.floor(state.time / 30)) * 10);
     document.getElementById("completion-score").textContent = state.score.toLocaleString("en-US");
     ui.victoryOverlay.classList.remove("hidden");
-    ui.scenePrompt.textContent = "A perfect first flight. The sky is yours.";
+    const levelComplete = activePhase.phase % 4 === 0;
+    ui.victoryKicker.textContent = activePhase.phase === 20
+      ? "THE MASTER MONOCHORD SINGS"
+      : levelComplete ? `LEVEL ${activePhase.level} COMPLETE` : activePhase.victory.kicker;
+    ui.victoryCopy.textContent = activePhase.phase === 20
+      ? `All 20 flights complete. You scored ${state.score.toLocaleString("en-US")} points in ${Math.round(state.time)} seconds. The sky-whale's song is yours.`
+      : activePhase.victory.message;
+    ui.completedPhaseLabel.textContent = `Phase ${activePhase.phase}`;
+    ui.scenePrompt.textContent = `Phase ${activePhase.phase} complete. The sky is yours.`;
+    progress.completed[activePhase.phase] = true;
+    progress.bestTimes[activePhase.phase] = Math.min(progress.bestTimes[activePhase.phase] || Infinity, Math.round(state.time));
+    if (activePhase.phase < PHASES.length && !progress.unlocked.includes(activePhase.phase + 1)) {
+      progress.unlocked.push(activePhase.phase + 1);
+      progress.unlocked.sort((a, b) => a - b);
+    }
+    if (activePhase.phase === 20) progress.gameComplete = true;
+    saveProgress();
+    ui.nextPhase.textContent = activePhase.phase === 20 ? "Return to main menu" : "Next Phase";
+    renderLevelGrid();
     state.shake = 0;
     playVictorySound();
   }
@@ -199,12 +586,60 @@
     if (!AudioContextConstructor) return;
     try {
       audioContext = new AudioContextConstructor();
+      masterGain = audioContext.createGain();
+      effectsGain = audioContext.createGain();
+      musicGain = audioContext.createGain();
+      effectsGain.connect(masterGain);
+      musicGain.connect(masterGain);
+      masterGain.connect(audioContext.destination);
+      applyAudioVolumes();
+      const lower = audioContext.createOscillator();
+      const upper = audioContext.createOscillator();
+      lower.type = "sine";
+      upper.type = "sine";
+      lower.frequency.value = 110;
+      upper.frequency.value = 164.81;
+      lower.connect(musicGain);
+      upper.connect(musicGain);
+      lower.start();
+      upper.start();
+      musicNodes = [lower, upper];
     } catch (error) {
       console.warn("Could not initialize game audio.", error);
     }
     if (audioContext && audioContext.state === "suspended") {
       audioContext.resume().catch(error => console.warn("Could not resume game audio.", error));
     }
+  }
+
+  function applyAudioVolumes() {
+    if (!masterGain || !effectsGain || !musicGain) return;
+    masterGain.gain.setTargetAtTime(audioMuted ? 0 : Number(ui.masterVolume.value) / 100, audioContext.currentTime, .04);
+    effectsGain.gain.setTargetAtTime(Number(ui.sfxVolume.value) / 100, audioContext.currentTime, .04);
+    musicGain.gain.setTargetAtTime(Number(ui.musicVolume.value) / 100 * .025, audioContext.currentTime, .08);
+  }
+
+  function loadAudioPreferences() {
+    try {
+      audioMuted = localStorage.getItem("harpoon-monochord-muted") === "true";
+      const master = Number(localStorage.getItem("harpoon-monochord-master-volume"));
+      const effects = Number(localStorage.getItem("harpoon-monochord-sfx-volume"));
+      const music = Number(localStorage.getItem("harpoon-monochord-music-volume"));
+      if (Number.isFinite(master) && master >= 0 && master <= 100) ui.masterVolume.value = String(master);
+      if (Number.isFinite(effects) && effects >= 0 && effects <= 100) ui.sfxVolume.value = String(effects);
+      if (Number.isFinite(music) && music >= 0 && music <= 100) ui.musicVolume.value = String(music);
+    } catch (error) {
+      console.warn("Could not load audio settings.", error);
+    }
+    updateAudioSettingLabels();
+    updateSoundToggle();
+  }
+
+  function updateAudioSettingLabels() {
+    ui.masterValue.value = `${ui.masterVolume.value}%`;
+    ui.sfxValue.value = `${ui.sfxVolume.value}%`;
+    ui.musicValue.value = `${ui.musicVolume.value}%`;
+    ui.settingsMute.textContent = audioMuted ? "Unmute all sound" : "Mute all sound";
   }
 
   function updateSoundToggle() {
@@ -224,7 +659,7 @@
     envelope.gain.exponentialRampToValueAtTime(volume, start + .025);
     envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
     oscillator.connect(envelope);
-    envelope.connect(audioContext.destination);
+    envelope.connect(effectsGain);
     oscillator.start(start);
     oscillator.stop(start + duration + .02);
   }
@@ -248,6 +683,49 @@
       ui.chimeCount.textContent = `${collected} / ${collectibles.length}`;
       setPrompt("A sky chime! Your flight score is up by 100.");
     }
+    completeFinalObjectiveIfReady();
+  }
+
+  function phaseChallengeReady() {
+    const mechanics = activePhase.mechanics;
+    if (!mechanics) return true;
+    if (mechanics.balanceChallenge && state.balancePads.size < 2) return false;
+    if (mechanics.spotlightEscape && !state.spotlightEscapeComplete) return false;
+    return true;
+  }
+
+  function completeFinalObjectiveIfReady() {
+    if (!state.finalPuzzleSolved || state.completed !== OBJECTIVES - 1 || state.won) return;
+    if (phaseChallengeReady()) {
+      advanceObjective();
+      return;
+    }
+    const mechanics = activePhase.mechanics || {};
+    if (mechanics.balanceChallenge && state.balancePads.size < 2) {
+      setPrompt(`Walk across both marked balance plates (${state.balancePads.size}/2), then return to the winch.`);
+    } else if (mechanics.spotlightEscape) {
+      setPrompt("Cross the spotlight sweep and reach the far dock without being caught.");
+    }
+  }
+
+  function updatePhaseChallenge(center) {
+    const mechanics = activePhase.mechanics || {};
+    if (mechanics.balanceChallenge && player.grounded) {
+      const [leftPad, rightPad] = balancePlatePositions();
+      if (Math.abs(center - leftPad) < 20) state.balancePads.add(0);
+      if (Math.abs(center - rightPad) < 20) state.balancePads.add(1);
+      ui.hazardStatus.textContent = `BALANCE PLATES · ${state.balancePads.size} / 2`;
+      completeFinalObjectiveIfReady();
+    }
+    if (mechanics.spotlightEscape && center > activePhase.landmarks.assemblyX + 30
+      && state.spotlightExposure < .25) {
+      state.spotlightEscapeComplete = true;
+      completeFinalObjectiveIfReady();
+    }
+  }
+
+  function balancePlatePositions() {
+    return [activePhase.landmarks.bridgeLeft + 52, activePhase.landmarks.bridgeRight - 52];
   }
 
   function tryJump() {
@@ -256,8 +734,6 @@
     player.grounded = false;
     player.groundPlatform = null;
     state.coyoteTimer = 0;
-    state.checkpoint = { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" };
-    ui.checkpointStatus.textContent = "START";
     state.jumpBuffer = 0;
     state.jumpUsed = true;
     playTone(440, .12, .025);
@@ -267,7 +743,8 @@
   }
 
   function targetNearWinch() {
-    return Math.abs((player.x + player.width / 2) - (activePhase.winch.x + 22)) < 70
+    const activeWinch = currentPuzzle().winch || activePhase.winch;
+    return Math.abs((player.x + player.width / 2) - (activeWinch.x + 22)) < 70
       && Math.abs(player.y + player.height - activePhase.winch.y) < 85;
   }
 
@@ -275,11 +752,13 @@
     const left = Math.max(1, Math.round(state.division * 300));
     const right = Math.max(1, Math.round((1 - state.division) * 300));
     const gcd = greatestCommonDivisor(left, right);
+    const target = currentPuzzle();
     const ratioText = state.tuned
-      ? `${activePhase.target.left} <span>:</span> ${activePhase.target.right}`
+      ? `${target.left} <span>:</span> ${target.right}`
       : `${Math.round(left / gcd)} <span>:</span> ${Math.round(right / gcd)}`;
-    ui.targetRatio.innerHTML = `${activePhase.target.left} <span>:</span> ${activePhase.target.right}`;
-    ui.meterTarget.style.left = `calc(${activePhase.target.left / (activePhase.target.left + activePhase.target.right) * 100}% - 5px)`;
+    ui.targetRatio.innerHTML = `${target.left} <span>:</span> ${target.right}`;
+    ui.meterTarget.style.left = `calc(${target.left / (target.left + target.right) * 100}% - 5px)`;
+    ui.winchStatus.dataset.puzzle = `STRING ${state.puzzleIndex + 1} / ${activePhase.puzzles.length}`;
     ui.currentRatio.innerHTML = ratioText;
     ui.meterKnob.style.left = `${state.division * 100}%`;
     ui.stringMeter.classList.toggle("tuned", state.tuned);
@@ -296,11 +775,13 @@
       state.tuning = true;
       playTone(294, .2, .035);
       setTimeout(() => playTone(440, .24, .03), 100);
-      ui.winchStatus.textContent = "WINCH ACTIVE · TUNE WITH A / D";
+      ui.winchStatus.textContent = `STRING ${state.puzzleIndex + 1} / ${activePhase.puzzles.length} · TUNE WITH A / D`;
       document.querySelector(".winch-status").classList.add("active");
       advanceObjective();
       showTutorial(5);
-      setPrompt("A / D adjusts the bridge. Line up the green guide, then press E.");
+      setPrompt(activePhase.mechanics && activePhase.mechanics.stringLesson
+        ? "Listen to the vibrating string: a shorter section makes a higher note."
+        : "A / D adjusts the bridge. Line up the green guide, then press E.");
       return;
     }
     if (!state.tuning) {
@@ -312,16 +793,39 @@
       state.tuning = false;
       playTone(523, .35, .04);
       setTimeout(() => playTone(659, .35, .035), 110);
-      ui.winchStatus.textContent = "STRING LOCKED · 1 : 2";
-      setPrompt("Beautifully tuned. The sky-whale sings along.");
-      advanceObjective();
+      const lockedPuzzle = currentPuzzle();
+      ui.winchStatus.textContent = `STRING LOCKED · ${lockedPuzzle.left} : ${lockedPuzzle.right}`;
+      if (state.puzzleIndex + 1 < activePhase.puzzles.length) {
+        state.puzzleIndex++;
+        state.division = activePhase.initialDivision;
+        state.tuned = false;
+        updateRatio();
+        ui.winchStatus.textContent = `STRING ${state.puzzleIndex + 1} / ${activePhase.puzzles.length} READY · PRESS E`;
+        setPrompt(`String ${state.puzzleIndex + 1} is tuned. Press E to activate the next monochord.`);
+      } else {
+        state.finalPuzzleSolved = true;
+        completeFinalObjectiveIfReady();
+        if (!state.won && phaseChallengeReady()) setPrompt("Beautifully tuned. The sky-whale sings along.");
+      }
     } else {
-      setPrompt("Not quite! Follow the green guide to find the 1 : 2 sweet spot.");
+      const target = currentPuzzle();
+      setPrompt(`Not quite! Follow the green guide to find the ${target.left} : ${target.right} sweet spot.`);
     }
   }
 
   function restart() {
+    loadPhaseWorld();
+    renderPhaseHeader();
     state.completed = 0;
+    state.puzzleIndex = 0;
+    state.spotlightExposure = 0;
+    state.spotlightCooldown = 0;
+    state.snappedCableCycle = -1;
+    state.cableBrokenUntil = 0;
+    state.balancePads.clear();
+    state.spotlightEscapeComplete = false;
+    state.finalPuzzleSolved = false;
+    state.nextPitchAt = 0;
     state.jumpUsed = false;
     state.jumpBuffer = 0;
     state.coyoteTimer = 0;
@@ -329,6 +833,10 @@
     state.tuning = false;
     state.tuned = false;
     state.division = activePhase.initialDivision;
+    state.checkpoint = { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" };
+    delete progress.checkpoints[activePhase.phase];
+    ui.checkpointStatus.textContent = "START";
+    ui.hazardStatus.textContent = "CLEAR";
     state.paused = false;
     state.won = false;
     state.time = 0;
@@ -365,11 +873,16 @@
     updateRatio();
     syncBridgeCarriage();
     setPrompt("A gentle breeze carries you into the clouds.");
+    saveProgress();
   }
 
   function handleKeyDown(event) {
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();
+    if (key === "escape" && !ui.menuOverlay.classList.contains("hidden")) {
+      closeMenu();
+      return;
+    }
     if (key === "escape" && !event.repeat && !state.won) {
       state.paused = !state.paused;
       ui.pauseOverlay.classList.toggle("hidden", !state.paused);
@@ -385,7 +898,9 @@
       tryJump();
     }
     if (key === "e") {
-      if (state.completed >= 3 && targetNearWinch()) activateWinch();
+      if (activePhase.hazards.cable && state.cableBrokenUntil > state.time) {
+        setPrompt("The winch cable is snapped. Wait for the bridge to recover.");
+      } else if (state.completed >= 3 && targetNearWinch()) activateWinch();
       else if (state.completed < 3) setPrompt("Follow the path to the monochord winch.");
       else setPrompt("Move a little closer to the winch to interact.");
     }
@@ -397,9 +912,12 @@
     if (state.paused) return;
 
     state.time += dt;
-    state.windForce = Math.sin(state.time * .42) * 16;
+    state.windForce = Math.sin(state.time * .42) * activePhase.windStrength;
+    if (activePhase.mechanics && activePhase.mechanics.storm) state.windForce += Math.sin(state.time * 1.7) * 25;
     ui.windArrow.textContent = state.windForce > 1.5 ? "→" : state.windForce < -1.5 ? "←" : "·";
-    ui.windState.textContent = Math.abs(state.windForce) > 5 ? "GENTLE BREEZE" : "CALM AIR";
+    ui.windState.textContent = activePhase.mechanics && activePhase.mechanics.storm && Math.abs(state.windForce) > 34
+      ? "STORM GUST"
+      : Math.abs(state.windForce) > 5 ? "GENTLE BREEZE" : "CALM AIR";
     state.jumpBuffer = Math.max(0, state.jumpBuffer - dt);
     state.coyoteTimer = player.grounded
       ? COYOTE_DURATION
@@ -419,18 +937,25 @@
       state.shake = Math.max(0, state.shake - dt);
       return;
     }
+    updateHazards(dt);
+    if (activePhase.movingBridge) syncBridgeCarriage();
 
     if (state.tuning) {
       const direction = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
       if (direction !== 0) {
         const previousX = bridgeCarriage.x;
-        state.division = Math.max(.22, Math.min(.72, state.division + direction * dt * .34));
+        state.division = Math.max(.12, Math.min(.78, state.division + direction * dt * .34));
         syncBridgeCarriage();
         if (player.groundPlatform === bridgeCarriage) player.x += bridgeCarriage.x - previousX;
         const ratio = state.division / (1 - state.division);
-        const targetRatio = activePhase.target.left / activePhase.target.right;
+        const target = currentPuzzle();
+        const targetRatio = target.left / target.right;
         state.tuned = Math.abs(ratio - targetRatio) <= .045;
-        if (state.tuned) setPrompt(`That's the ${activePhase.target.left} : ${activePhase.target.right} sweet spot! Press E to lock it in.`);
+        if (activePhase.mechanics && activePhase.mechanics.stringLesson && state.time >= state.nextPitchAt) {
+          playTone(196 / Math.min(state.division, 1 - state.division), .09, .018);
+          state.nextPitchAt = state.time + .14;
+        }
+        if (state.tuned) setPrompt(`That's the ${target.left} : ${target.right} sweet spot! Press E to lock it in.`);
         else if (state.tutorial === 5) setPrompt("Follow the green marker. A moves the division left; D moves it right.");
         updateRatio();
       }
@@ -440,8 +965,13 @@
     if (state.jumpBuffer > 0) tryJump();
 
     const horizontal = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+    if (activePhase.mechanics && activePhase.mechanics.bridgeLesson
+      && player.grounded && player.groundPlatform === bridgeCarriage && horizontal === 0) player.vx = 0;
     const windAssist = horizontal !== 0 || !player.grounded ? state.windForce : 0;
-    player.vx = horizontal * WORLD.moveSpeed + windAssist;
+    const targetSpeed = horizontal * WORLD.moveSpeed + windAssist;
+    const acceleration = player.grounded ? 1550 : 850;
+    const speedDelta = targetSpeed - player.vx;
+    player.vx += Math.sign(speedDelta) * Math.min(Math.abs(speedDelta), acceleration * dt);
     if (horizontal) {
       player.facing = horizontal > 0 ? 1 : -1;
       player.walkTime += dt * 10;
@@ -449,6 +979,8 @@
     player.x = Math.max(0, Math.min(WORLD.width - player.width, player.x + player.vx * dt));
 
     const previousBottom = player.y + player.height;
+    const wasGrounded = player.grounded;
+    const previousGroundPlatform = player.groundPlatform;
     player.vy += WORLD.gravity * dt;
     player.y += player.vy * dt;
     player.grounded = false;
@@ -456,13 +988,16 @@
     for (const platform of collisionPlatforms) {
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
       const crossedTop = previousBottom <= platform.y && player.y + player.height >= platform.y;
-      if (overlapsX && crossedTop && player.vy >= 0) {
+      const staysOnPlatform = wasGrounded && previousGroundPlatform === platform
+        && Math.abs(previousBottom - platform.y) <= 18;
+      if (overlapsX && (crossedTop || staysOnPlatform) && player.vy >= 0) {
         player.y = platform.y - player.height;
         player.vy = 0;
         player.grounded = true;
         player.groundPlatform = platform;
       }
     }
+    if (!wasGrounded && player.grounded && player.vy === 0) playTone(220, .08, .018);
     if (player.y > WORLD.height + 80) {
       player.x = state.checkpoint.x;
       player.y = state.checkpoint.y;
@@ -474,16 +1009,22 @@
 
     collectNearbyChimes();
     const center = player.x + player.width / 2;
+    updatePhaseChallenge(center);
     if (state.completed === 0 && center > activePhase.landmarks.exploreX) {
       advanceObjective();
       showTutorial(1);
-      setPrompt("Lovely. The bridge is just a little hop away.");
+      setPrompt(activePhase.mechanics && activePhase.mechanics.bridgeLesson
+        ? "A bridge shuttle is moving across the gap. Jump aboard and ride it to the far dock."
+        : "Lovely. The bridge is just a little hop away.");
     }
     if (state.completed === 1 && state.jumpUsed && player.grounded
       && player.y + player.height <= activePhase.landmarks.bridgeTop
       && center >= activePhase.landmarks.bridgeLeft && center <= activePhase.landmarks.bridgeRight) {
       state.checkpoint = { x: activePhase.landmarks.checkpointX, y: activePhase.landmarks.bridgeTop - player.height, label: "WOODEN BRIDGE" };
       ui.checkpointStatus.textContent = state.checkpoint.label;
+      progress.checkpoints = progress.checkpoints || {};
+      progress.checkpoints[activePhase.phase] = { x: state.checkpoint.x, y: state.checkpoint.y, label: state.checkpoint.label };
+      saveProgress();
       advanceObjective();
       showTutorial(4);
       setPrompt("Bridge reached! Your checkpoint is saved here.");
@@ -494,7 +1035,13 @@
       setPrompt("The winch is right here. Press E to wake it up.");
     }
 
-    ui.playerPosition.textContent = player.y + player.height <= 410 ? "WOODEN BRIDGE" : center > 755 ? "CLOUD DOCK" : center > 270 ? "ISLAND'S EDGE" : "STARTING ISLAND";
+    const region = activePhase.mechanics && activePhase.mechanics.bridgeLesson && player.groundPlatform === bridgeCarriage
+      ? "BRIDGE SHUTTLE"
+      : player.y + player.height <= 410 ? "WOODEN BRIDGE" : center > 755 ? "CLOUD DOCK" : center > 270 ? "ISLAND'S EDGE" : "STARTING ISLAND";
+    ui.playerPosition.textContent = `${region} · ${Math.round(center)}`;
+    if (activePhase.mechanics && activePhase.mechanics.bridgeLesson) {
+      ui.playerPosition.dataset.physics = `${player.grounded}:${player.groundPlatform === bridgeCarriage}:${Math.round(player.y + player.height - bridgeCarriage.y)}:${Math.round(bridgeCarriage.x)}`;
+    }
     ui.altitude.textContent = String(Math.max(0, Math.floor((WORLD.height - player.y - player.height) / 10))).padStart(2, "0");
     if (state.completed === 1 && state.jumpUsed && player.grounded && state.tutorial === 2) {
       showTutorial(3);
@@ -503,11 +1050,73 @@
     if (state.completed === 2 && player.x < activePhase.landmarks.bridgeRight + 30) setPrompt("Keep heading right along the wooden bridge.");
   }
 
+  function respawnAtCheckpoint(message, penalty) {
+    player.x = state.checkpoint.x;
+    player.y = state.checkpoint.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
+    player.groundPlatform = null;
+    state.score = Math.max(0, state.score - penalty);
+    state.shake = .24;
+    setPrompt(message);
+  }
+
+  function spotlightBeams() {
+    const count = activePhase.mechanics && activePhase.mechanics.spotlightCount || 1;
+    return Array.from({ length: count }, (_, index) => {
+      if (index === 0) {
+        return { x: 620, y: 112, angle: Math.PI / 2 + Math.sin(state.time * .46) * .68 };
+      }
+      return { x: 430, y: 96, angle: Math.PI / 2 + Math.sin(state.time * .39 + Math.PI) * .78 };
+    });
+  }
+
+  function updateHazards(dt) {
+    if (activePhase.hazards.spotlight) {
+      state.spotlightCooldown = Math.max(0, state.spotlightCooldown - dt);
+      const illuminated = spotlightBeams().some(beam => {
+        const beamX = player.x + player.width / 2 - beam.x;
+        const beamY = player.y + player.height / 2 - beam.y;
+        const distance = Math.hypot(beamX, beamY);
+        const direction = Math.atan2(beamY, beamX);
+        const difference = Math.atan2(Math.sin(direction - beam.angle), Math.cos(direction - beam.angle));
+        return distance < 390 && Math.abs(difference) < .16;
+      });
+      state.spotlightExposure = illuminated ? state.spotlightExposure + dt : Math.max(0, state.spotlightExposure - dt * 1.2);
+      ui.hazardStatus.textContent = illuminated ? "SPOTLIGHT · HIDE" : "SPOTLIGHT SWEEP";
+      if (state.spotlightExposure > .8 && state.spotlightCooldown === 0) {
+        respawnAtCheckpoint("The watchtower spotted you. Take cover before crossing the light.", 40);
+        state.spotlightExposure = 0;
+        state.spotlightCooldown = 2.5;
+      }
+    }
+
+    if (activePhase.hazards.cable) {
+      const cycle = Math.floor(state.time / 14);
+      const cycleTime = state.time % 14;
+      ui.hazardStatus.textContent = cycleTime >= 8.5 && cycleTime < 11.6 ? "CABLE TENSION · MOVE!" : "WINCH CABLE STABLE";
+      if (state.cableBrokenUntil && state.time >= state.cableBrokenUntil) {
+        state.cableBrokenUntil = 0;
+        ui.winchStatus.textContent = state.winchActive ? "WINCH RESET · PRESS E" : "WINCH STANDBY";
+        setPrompt("The bridge cable is repaired. Cross on the next safe beat.");
+      }
+      if (cycleTime >= 11.6 && state.snappedCableCycle !== cycle) {
+        state.snappedCableCycle = cycle;
+        state.cableBrokenUntil = state.time + activePhase.mechanics.cableRecovery;
+        state.tuning = false;
+        syncBridgeCarriage();
+        respawnAtCheckpoint("Cable snap! The bridge is recovering; try again on the next safe beat.", 60);
+        ui.hazardStatus.textContent = "CABLE SNAPPED · BRIDGE DROPPED";
+      }
+    }
+  }
+
   function drawSky() {
     const sky = ctx.createLinearGradient(0, 0, 0, WORLD.height);
-    sky.addColorStop(0, "#add7e2");
-    sky.addColorStop(.52, "#c8e5e5");
-    sky.addColorStop(1, "#f1e7d0");
+    sky.addColorStop(0, activePhase.sky.top);
+    sky.addColorStop(.52, activePhase.sky.middle);
+    sky.addColorStop(1, activePhase.sky.bottom);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WORLD.width, WORLD.height);
 
@@ -520,6 +1129,92 @@
     drawDistantIslands();
     clouds.forEach(drawCloud);
     drawWhale();
+  }
+
+  function drawHazards() {
+    if (activePhase.mechanics && activePhase.mechanics.storm) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(222,239,238,.34)";
+      ctx.lineWidth = 2;
+      for (let index = 0; index < 7; index++) {
+        const x = (index * 177 + state.time * state.windForce * .8 + WORLD.width) % (WORLD.width + 140) - 70;
+        const y = 110 + index * 51;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 24, y - 5, x + 45, y + 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (activePhase.hazards.spotlight) {
+      const spread = .19;
+      spotlightBeams().forEach((beam, index) => {
+        ctx.save();
+        ctx.fillStyle = index === 0
+          ? `rgba(255,244,181,${state.spotlightExposure > 0 ? .2 : .13})`
+          : "rgba(184,221,235,.13)";
+        ctx.beginPath();
+        ctx.moveTo(beam.x, beam.y);
+        ctx.lineTo(beam.x + Math.cos(beam.angle - spread) * 405, beam.y + Math.sin(beam.angle - spread) * 405);
+        ctx.lineTo(beam.x + Math.cos(beam.angle + spread) * 405, beam.y + Math.sin(beam.angle + spread) * 405);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = index === 0 ? "rgba(255,246,202,.55)" : "rgba(218,244,255,.45)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(beam.x, beam.y);
+        ctx.lineTo(beam.x + Math.cos(beam.angle) * 52, beam.y + Math.sin(beam.angle) * 52);
+        ctx.stroke();
+        ctx.fillStyle = index === 0 ? "#637b77" : "#6e838f";
+        ctx.fillRect(beam.x - 10, beam.y - 5, 20, 10);
+        ctx.fillStyle = index === 0 ? "#f4e5ac" : "#d9eff7";
+        ctx.beginPath();
+        ctx.arc(beam.x, beam.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    if (activePhase.hazards.cable) {
+      const bridge = platforms.find(platform => platform.kind === "bridge");
+      const cycleTime = state.time % 14;
+      const tense = cycleTime >= 8.5 && cycleTime < 11.6;
+      ctx.save();
+      ctx.strokeStyle = tense && Math.sin(state.time * 17) > 0 ? "#cb8068" : "#7d7764";
+      ctx.lineWidth = tense ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(bridge.x + bridge.width * .58, bridge.y + 3);
+      if (cycleTime < 11.6) {
+        ctx.lineTo(activePhase.winch.x, activePhase.winch.y - 50);
+      } else {
+        ctx.lineTo(activePhase.winch.x - 12, activePhase.winch.y - 25);
+        ctx.moveTo(activePhase.winch.x + 12, activePhase.winch.y - 25);
+        ctx.lineTo(activePhase.winch.x, activePhase.winch.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (activePhase.hazards.weight) {
+      const bob = Math.sin(state.time * .8) * 5;
+      ctx.save();
+      ctx.strokeStyle = "#856e50";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(260, 265);
+      ctx.lineTo(260, 322 + bob);
+      ctx.stroke();
+      ctx.fillStyle = "#bf9b68";
+      ctx.beginPath();
+      ctx.arc(260, 333 + bob, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e7d2a6";
+      ctx.beginPath();
+      ctx.arc(257, 330 + bob, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawSun(x, y) {
@@ -587,7 +1282,8 @@
     const bob = Math.sin(state.time * .5) * 5;
     ctx.save();
     ctx.translate(535, 252 + bob);
-    ctx.globalAlpha = .53;
+    if (activePhase.level === 5) ctx.scale(1.2, 1.2);
+    ctx.globalAlpha = activePhase.level === 5 ? .62 : .53;
     ctx.fillStyle = "#6b9b9d";
     ctx.beginPath();
     ctx.ellipse(0, 0, 143, 49, -.035, 0, Math.PI * 2);
@@ -633,6 +1329,29 @@
   }
 
   function drawPlatform(platform) {
+    if (activePhase.mechanics && activePhase.mechanics.bridgeLesson && platform.kind === "bridge") {
+      ctx.strokeStyle = "#806c52";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(platform.x, platform.y + 5);
+      ctx.lineTo(platform.x + platform.width, platform.y + 5);
+      ctx.moveTo(platform.x, platform.y + 16);
+      ctx.lineTo(platform.x + platform.width, platform.y + 16);
+      ctx.moveTo(platform.x + 10, platform.y + 5);
+      ctx.lineTo(platform.x + 10, platform.y - 28);
+      ctx.moveTo(platform.x + platform.width - 10, platform.y + 5);
+      ctx.lineTo(platform.x + platform.width - 10, platform.y - 28);
+      ctx.stroke();
+      for (let x = platform.x + 24; x < platform.x + platform.width; x += 32) {
+        ctx.strokeStyle = "#ad9369";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, platform.y + 5);
+        ctx.lineTo(x, platform.y + 16);
+        ctx.stroke();
+      }
+      return;
+    }
     if (platform.kind === "island" || platform.kind === "destination") {
       ctx.fillStyle = "#788b68";
       ctx.beginPath();
@@ -721,6 +1440,25 @@
     ctx.stroke();
   }
 
+  function drawBalancePlates() {
+    if (!activePhase.mechanics || !activePhase.mechanics.balanceChallenge) return;
+    const bridge = platforms.find(platform => platform.kind === "bridge");
+    const y = bridge.y;
+    balancePlatePositions().forEach((x, index) => {
+      const active = state.balancePads.has(index);
+      ctx.fillStyle = active ? "rgba(110,164,132,.3)" : "rgba(90,84,66,.2)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 22, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = active ? "#7eb28e" : "#b59a6c";
+      ctx.fillRect(x - 15, y - 4, 30, 5);
+      ctx.fillStyle = active ? "#e1f4d9" : "#ddc99f";
+      ctx.beginPath();
+      ctx.arc(x, y - 7, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
   function drawGrassAndFlowers(platform) {
     const start = platform.x < 0 ? 9 : 14;
     const end = platform.width - 10;
@@ -803,24 +1541,26 @@
     const leftAnchor = -25;
     const rightAnchor = 25;
     const split = leftAnchor + (rightAnchor - leftAnchor) * state.division;
-    ctx.strokeStyle = "rgba(74,64,52,.24)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(leftAnchor, -61);
-    ctx.lineTo(rightAnchor, -61);
-    ctx.stroke();
     const vibration = state.winchActive ? Math.sin(state.time * 32) * 3 : 0;
-    ctx.strokeStyle = state.tuned ? "#72aa87" : (state.winchActive ? "#d28e62" : "#c9ab7c");
-    ctx.lineWidth = state.winchActive ? 2 : 1.5;
-    ctx.beginPath();
-    ctx.moveTo(leftAnchor, -60);
-    for (let i = 1; i < 12; i++) {
-      const t = i / 12;
-      const wave = state.winchActive ? Math.sin(state.time * 33 - i * .72) * vibration * Math.sin(Math.PI * t) : 0;
-      ctx.lineTo(leftAnchor + (rightAnchor - leftAnchor) * t, -60 + wave);
+    for (let stringIndex = 0; stringIndex < activePhase.puzzles.length; stringIndex++) {
+      const stringY = -60 - stringIndex * 12;
+      const activeString = stringIndex === state.puzzleIndex;
+      ctx.strokeStyle = activeString && state.tuned ? "#72aa87" : activeString && state.winchActive ? "#d28e62" : "#c9ab7c";
+      ctx.lineWidth = activeString ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(leftAnchor, stringY);
+      for (let i = 1; i < 12; i++) {
+        const t = i / 12;
+        const wave = state.winchActive && activeString ? Math.sin(state.time * 33 - i * .72) * vibration * Math.sin(Math.PI * t) : 0;
+        ctx.lineTo(leftAnchor + (rightAnchor - leftAnchor) * t, stringY + wave);
+      }
+      ctx.lineTo(rightAnchor, stringY);
+      ctx.stroke();
+      ctx.fillStyle = activeString ? "#fff0bc" : "#e5d6b7";
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(stringIndex + 1), 0, stringY - 5);
     }
-    ctx.lineTo(rightAnchor, -60);
-    ctx.stroke();
 
     ctx.strokeStyle = "#836444";
     ctx.lineWidth = 3;
@@ -1079,9 +1819,11 @@
     ctx.save();
     if (state.shake > 0) ctx.translate(Math.sin(state.time * 38) * 2, 0);
     drawSky();
+    drawHazards();
     drawDecoration();
     platforms.forEach(drawPlatform);
     drawBridgeCarriage();
+    drawBalancePlates();
     drawCollectibles();
     drawCheckpoint();
     drawWinch();
@@ -1113,10 +1855,51 @@
     state.paused = false;
     ui.pauseOverlay.classList.add("hidden");
   });
+  document.getElementById("pause-restart-button").addEventListener("click", restart);
+  document.getElementById("pause-settings-button").addEventListener("click", () => showMenuView("settings", "home"));
+  document.getElementById("pause-menu-button").addEventListener("click", () => showMenuView("home"));
+  ui.menuButton.addEventListener("click", () => showMenuView("home"));
+  ui.menuOverlay.addEventListener("click", event => {
+    const action = event.target.closest("[data-menu-action]");
+    if (!action) return;
+    switch (action.dataset.menuAction) {
+      case "start":
+        if (state.won) restart();
+        closeMenu();
+        break;
+      case "levels": showMenuView("levels", "home"); break;
+      case "howto": showMenuView("howto", "home"); break;
+      case "settings": showMenuView("settings", "home"); break;
+      case "credits": showMenuView("credits", "home"); break;
+      case "home": showMenuView("home"); break;
+      case "back": showMenuView(previousMenuView); break;
+    }
+  });
+  const volumeControls = [
+    [ui.masterVolume, "harpoon-monochord-master-volume"],
+    [ui.sfxVolume, "harpoon-monochord-sfx-volume"],
+    [ui.musicVolume, "harpoon-monochord-music-volume"]
+  ];
+  volumeControls.forEach(([control, key]) => control.addEventListener("input", () => {
+    updateAudioSettingLabels();
+    applyAudioVolumes();
+    try { localStorage.setItem(key, control.value); }
+    catch (error) { console.warn("Could not save audio setting.", error); }
+  }));
+  ui.settingsMute.addEventListener("click", () => {
+    audioMuted = !audioMuted;
+    applyAudioVolumes();
+    updateSoundToggle();
+    updateAudioSettingLabels();
+    try { localStorage.setItem("harpoon-monochord-muted", String(audioMuted)); }
+    catch (error) { console.warn("Could not save audio preference.", error); }
+  });
   document.getElementById("restart-button").addEventListener("click", restart);
   document.getElementById("replay-button").addEventListener("click", restart);
   ui.soundToggle.addEventListener("click", () => {
     audioMuted = !audioMuted;
+    applyAudioVolumes();
+    updateAudioSettingLabels();
     try {
       localStorage.setItem("harpoon-monochord-muted", String(audioMuted));
     } catch (error) {
@@ -1129,21 +1912,25 @@
     }
   });
   ui.nextPhase.addEventListener("click", () => {
-    state.unlocked = true;
-    try { localStorage.setItem("harpoon-monochord-phase-2-unlocked", "true"); }
-    catch (error) { console.warn("Could not save phase unlock progress.", error); }
-    ui.unlockMessage.classList.remove("hidden");
-    ui.nextPhase.textContent = "Phase 2 unlocked";
-    ui.nextPhase.disabled = true;
-    ui.nextPhase.style.opacity = ".78";
+    const nextPhase = PHASES.find(phase => phase.phase === activePhase.phase + 1);
+    if (!nextPhase) {
+      showMenuView("home");
+      return;
+    }
+    activePhase = nextPhase;
+    restart();
+    closeMenu();
+    setPrompt(`Welcome to Phase ${activePhase.phase}: ${activePhase.name}.`);
   });
 
-  try { state.unlocked = localStorage.getItem("harpoon-monochord-phase-2-unlocked") === "true"; }
-  catch (error) { console.warn("Could not read saved phase progress.", error); }
-  try { audioMuted = localStorage.getItem("harpoon-monochord-muted") === "true"; }
-  catch (error) { console.warn("Could not read audio preference.", error); }
-  updateSoundToggle();
+  loadAudioPreferences();
   renderPhaseHeader();
   updateRatio();
+  ui.checkpointStatus.textContent = state.checkpoint.label;
+  ui.playerPosition.textContent = state.checkpoint.label === "START" ? "STARTING ISLAND" : state.checkpoint.label;
+  renderLevelGrid();
+  document.querySelectorAll(".menu-view").forEach(view => view.classList.toggle("hidden", view.dataset.menuView !== "home"));
+  ui.menuOverlay.classList.remove("hidden");
+  state.paused = true;
   requestAnimationFrame(frame);
 })();
