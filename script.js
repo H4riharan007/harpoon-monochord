@@ -13,6 +13,7 @@
     winchDot: document.getElementById("winch-dot"),
     winchStatus: document.getElementById("winch-status"),
     playerPosition: document.getElementById("player-position"),
+    checkpointStatus: document.getElementById("checkpoint-status"),
     chimeCount: document.getElementById("chime-count"),
     windArrow: document.getElementById("wind-arrow"),
     windState: document.getElementById("wind-state"),
@@ -64,6 +65,7 @@
     jumpBuffer: 0,
     coyoteTimer: 0,
     windForce: 0,
+    checkpoint: { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" },
     winchActive: false,
     tuning: false,
     tuned: false,
@@ -190,6 +192,8 @@
     player.vy = -WORLD.jumpSpeed;
     player.grounded = false;
     state.coyoteTimer = 0;
+    state.checkpoint = { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" };
+    ui.checkpointStatus.textContent = "START";
     state.jumpBuffer = 0;
     state.jumpUsed = true;
     playTone(440, .12, .025);
@@ -383,11 +387,11 @@
       }
     }
     if (player.y > WORLD.height + 80) {
-      player.x = PLAYER_START.x;
-      player.y = PLAYER_START.y;
+      player.x = state.checkpoint.x;
+      player.y = state.checkpoint.y;
       player.vy = 0;
       state.score = Math.max(700, state.score - 50);
-      setPrompt("The clouds caught you. Try that hop again.");
+      setPrompt(`The clouds caught you. Back to ${state.checkpoint.label.toLowerCase()}.`);
     }
 
     collectNearbyChimes();
@@ -398,9 +402,11 @@
       setPrompt("Lovely. The bridge is just a little hop away.");
     }
     if (state.completed === 1 && state.jumpUsed && player.grounded && player.y + player.height <= 402 && center >= 345 && center <= 735) {
+      state.checkpoint = { x: 410, y: 402 - player.height, label: "WOODEN BRIDGE" };
+      ui.checkpointStatus.textContent = state.checkpoint.label;
       advanceObjective();
       showTutorial(4);
-      setPrompt("Bridge reached! Follow it to the winch.");
+      setPrompt("Bridge reached! Your checkpoint is saved here.");
     }
     if (state.completed === 2 && center > 790) {
       advanceObjective();
@@ -789,6 +795,27 @@
     }
   }
 
+  function drawCheckpoint() {
+    if (state.checkpoint.label === "START") return;
+    ctx.strokeStyle = "#80694f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(410, 402);
+    ctx.lineTo(410, 363);
+    ctx.stroke();
+    ctx.fillStyle = "#87ad8e";
+    ctx.beginPath();
+    ctx.moveTo(411, 364);
+    ctx.lineTo(430, 370);
+    ctx.lineTo(411, 376);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#f4e3b1";
+    ctx.beginPath();
+    ctx.arc(410, 361, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawCollectibles() {
     for (const chime of collectibles) {
       if (chime.collected) continue;
@@ -959,6 +986,7 @@
     drawDecoration();
     platforms.forEach(drawPlatform);
     drawCollectibles();
+    drawCheckpoint();
     drawWinch();
     drawExplorer();
     ctx.restore();
