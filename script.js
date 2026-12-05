@@ -13,6 +13,7 @@
     winchDot: document.getElementById("winch-dot"),
     winchStatus: document.getElementById("winch-status"),
     playerPosition: document.getElementById("player-position"),
+    chimeCount: document.getElementById("chime-count"),
     windArrow: document.getElementById("wind-arrow"),
     windState: document.getElementById("wind-state"),
     tutorialMessage: document.getElementById("tutorial-message"),
@@ -39,6 +40,11 @@
     { x: 920, y: 420, width: 180, height: 45, kind: "destination" }
   ];
   const player = { x: PLAYER_START.x, y: PLAYER_START.y, width: 28, height: 39, vx: 0, vy: 0, grounded: false, facing: 1, walkTime: 0 };
+  const collectibles = [
+    { x: 292, y: 450, phase: .2, collected: false },
+    { x: 528, y: 374, phase: 2.1, collected: false },
+    { x: 986, y: 391, phase: 4.2, collected: false }
+  ];
   const clouds = [
     { x: 100, y: 104, scale: 1.0, speed: 5 },
     { x: 430, y: 174, scale: .72, speed: 8 },
@@ -109,7 +115,7 @@
   function completePhase() {
     state.won = true;
     state.tuning = false;
-    state.score = Math.max(700, 1000 - Math.max(0, Math.floor(state.time / 30)) * 10);
+    state.score = Math.max(700, state.score - Math.max(0, Math.floor(state.time / 30)) * 10);
     document.getElementById("completion-score").textContent = state.score.toLocaleString("en-US");
     ui.victoryOverlay.classList.remove("hidden");
     ui.scenePrompt.textContent = "A perfect first flight. The sky is yours.";
@@ -117,6 +123,19 @@
   }
 
   function setPrompt(text) { ui.scenePrompt.textContent = text; }
+
+  function collectNearbyChimes() {
+    const centerX = player.x + player.width / 2;
+    const centerY = player.y + player.height / 2;
+    for (const chime of collectibles) {
+      if (chime.collected || Math.hypot(centerX - chime.x, centerY - chime.y) > 24) continue;
+      chime.collected = true;
+      state.score += 100;
+      const collected = collectibles.filter(item => item.collected).length;
+      ui.chimeCount.textContent = `${collected} / ${collectibles.length}`;
+      setPrompt("A sky chime! Your flight score is up by 100.");
+    }
+  }
 
   function tryJump() {
     if (state.tuning || (!player.grounded && state.coyoteTimer <= 0)) return false;
@@ -189,6 +208,8 @@
     state.time = 0;
     state.toastTimer = 0;
     state.score = 1000;
+    collectibles.forEach(chime => { chime.collected = false; });
+    ui.chimeCount.textContent = `0 / ${collectibles.length}`;
     state.tutorialElapsed = 0;
     keys.clear();
     player.x = PLAYER_START.x;
@@ -315,6 +336,7 @@
       setPrompt("The clouds caught you. Try that hop again.");
     }
 
+    collectNearbyChimes();
     const center = player.x + player.width / 2;
     if (state.completed === 0 && center > 260) {
       advanceObjective();
@@ -713,6 +735,38 @@
     }
   }
 
+  function drawCollectibles() {
+    for (const chime of collectibles) {
+      if (chime.collected) continue;
+      const y = chime.y + Math.sin(state.time * 2.2 + chime.phase) * 4;
+      const glow = ctx.createRadialGradient(chime.x, y, 2, chime.x, y, 20);
+      glow.addColorStop(0, "rgba(255,235,167,.48)");
+      glow.addColorStop(1, "rgba(255,235,167,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(chime.x, y, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#b28a58";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(chime.x, y - 10);
+      ctx.lineTo(chime.x, y + 1);
+      ctx.stroke();
+      ctx.fillStyle = "#e7c879";
+      ctx.beginPath();
+      ctx.moveTo(chime.x - 6, y - 8);
+      ctx.lineTo(chime.x + 6, y - 8);
+      ctx.lineTo(chime.x + 4, y + 3);
+      ctx.quadraticCurveTo(chime.x, y + 8, chime.x - 4, y + 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fff2c2";
+      ctx.beginPath();
+      ctx.arc(chime.x, y + 1, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawSmallLabel(text, x, y, background, color) {
     ctx.save();
     ctx.font = "9px 'DM Mono', monospace";
@@ -850,6 +904,7 @@
     drawSky();
     drawDecoration();
     platforms.forEach(drawPlatform);
+    drawCollectibles();
     drawWinch();
     drawExplorer();
     ctx.restore();
