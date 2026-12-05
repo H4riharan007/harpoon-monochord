@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#d8efff">
+  <title>Harpoon Monochord — First Flight</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Harpoon Monochord home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>HARP<span class="brand-light">OON</span> <span class="brand-light">MONOCHORD</span></span>
+      </a>
+      <div class="phase-heading">
+        <span class="eyebrow">LEVEL 1 <i>•</i> PHASE 1 OF 20</span>
+        <h1>First Flight</h1>
+      </div>
+      <div class="header-actions">
+        <span class="sky-status"><span class="status-dot"></span> CALM SKIES</span>
+        <button class="icon-button" id="pause-button" aria-label="Pause game" title="Pause (Esc)">Ⅱ</button>
+        <button class="icon-button restart-button" id="restart-button" aria-label="Restart phase" title="Restart (R)">↻</button>
+      </div>
+    </header>
+
+    <section class="game-layout" aria-label="First Flight game">
+      <aside class="sidebar">
+        <section class="panel mission-panel">
+          <div class="panel-kicker"><span class="kicker-icon">✳</span> YOUR FLIGHT PLAN</div>
+          <div class="progress-label"><span>PHASE PROGRESS</span><strong id="progress-count">0 / 5</strong></div>
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <ol class="objectives" id="objectives">
+            <li class="objective active" data-objective="0"><span class="objective-check"></span><span>Explore the starting platform</span></li>
+            <li class="objective" data-objective="1"><span class="objective-check"></span><span>Hop onto the wooden bridge</span></li>
+            <li class="objective" data-objective="2"><span class="objective-check"></span><span>Find the monochord assembly</span></li>
+            <li class="objective" data-objective="3"><span class="objective-check"></span><span>Wake up the winch <kbd>E</kbd></span></li>
+            <li class="objective" data-objective="4"><span class="objective-check"></span><span>Tune the string to 1 : 2</span></li>
+          </ol>
+        </section>
+
+        <section class="panel instrument-panel">
+          <div class="panel-kicker"><span class="kicker-icon">⌁</span> MONOCHORD</div>
+          <div class="ratio-row"><span>Target ratio</span><strong>1 <span>:</span> 2</strong></div>
+          <div class="ratio-row"><span>Current ratio</span><strong id="current-ratio">— <span>:</span> —</strong></div>
+          <div class="string-meter" aria-label="String division indicator">
+            <span class="meter-rail"></span>
+            <span class="meter-target" title="Correct division"></span>
+            <span class="meter-knob" id="meter-knob"></span>
+            <span class="meter-caption"><span>A</span><span>GUIDED TUNING</span><span>D</span></span>
+          </div>
+          <div class="winch-status"><span class="status-dot" id="winch-dot"></span><span id="winch-status">WINCH STANDBY</span></div>
+        </section>
+
+        <section class="panel pilot-panel">
+          <div class="panel-kicker"><span class="kicker-icon">⌖</span> YOUR EXPLORER</div>
+          <div class="position-row"><span>Position</span><strong id="player-position">STARTING ISLAND</strong></div>
+          <div class="position-row"><span>Controls</span><span class="control-keys"><kbd>A</kbd><kbd>D</kbd> move <kbd>SPACE</kbd> jump</span></div>
+          <div class="position-row"><span>Interact</span><span class="control-keys"><kbd>E</kbd> winch</span></div>
+        </section>
+
+        <div class="sidebar-note"><span>✦</span> A little courage goes a long way up here.</div>
+      </aside>
+
+      <section class="scene-column" aria-label="Game scene">
+        <div class="scene-frame">
+          <canvas id="game-canvas" width="1100" height="600" aria-label="Playable sky island game. Use A and D to move, Space to jump, E to operate the winch, and R to restart."></canvas>
+          <div class="scene-vignette" aria-hidden="true"></div>
+          <div class="scene-topline"><span class="scene-location"><span>⌖</span> CLOUD DOCK · EASTERN REACH</span><span class="day-tag">DAY 01 <i>✦</i></span></div>
+          <div class="scene-caption" aria-hidden="true"><span class="caption-line"></span><span>THE WIND IS KIND TODAY</span><span class="caption-line"></span></div>
+          <div class="objective-toast" id="objective-toast" aria-live="polite">
+            <span class="toast-check">✓</span>
+            <span><span class="toast-label">FLIGHT PLAN UPDATED</span><span class="toast-message" id="toast-message"></span></span>
+          </div>
+          <div class="tutorial-card" id="tutorial-card" aria-live="polite">
+            <span class="tutorial-icon">✦</span>
+            <div><span class="tutorial-label">A NOTE FROM THE CAPTAIN</span><p id="tutorial-message">Welcome to Harpoon Monochord!</p></div>
+            <span class="tutorial-step" id="tutorial-step">01 / 06</span>
+          </div>
+          <div class="scene-bottomline"><span id="scene-prompt">A gentle breeze carries you into the clouds.</span><span class="live-coordinates">ALT <b id="altitude">00</b></span></div>
+          <div class="pause-overlay hidden" id="pause-overlay">
+            <div class="pause-card"><span class="pause-sparkle">✦</span><span class="eyebrow">TAKE YOUR TIME</span><h2>Flight paused</h2><p>The clouds will wait for you.</p><button class="primary-button" id="resume-button">Resume flight <span>→</span></button></div>
+          </div>
+          <div class="victory-overlay hidden" id="victory-overlay">
+            <div class="victory-card">
+              <span class="victory-kicker">A PERFECT FIRST FLIGHT</span>
+              <div class="star-row" aria-label="Three stars">✦ <span>✦</span> ✦</div>
+              <h2>Phase 1<br><em>Completed!</em></h2>
+              <p>You found your footing, tuned the string, and made a friend of the sky.</p>
+              <div class="score-row"><span>FLIGHT SCORE</span><strong id="completion-score">1,000</strong></div>
+              <button class="primary-button" id="next-phase-button">Next Phase <span>→</span></button>
+              <button class="text-button" id="replay-button">↻ &nbsp; Replay this phase</button>
+              <p class="unlock-message hidden" id="unlock-message">✦ &nbsp; Phase 2 is unlocked. More adventures are on the way!</p>
+            </div>
+          </div>
+        </div>
+        <footer class="scene-footer"><span><span class="footer-dot"></span> AUTOSAVING FLIGHT PROGRESS</span><span>TAKE A BREATH. LOOK AT THE VIEW.</span></footer>
+      </section>
+    </section>
+    <footer class="page-footer"><span>MADE FOR THE CURIOUS &nbsp;·&nbsp; ONE STRING AT A TIME</span><span>HARPoon MONOCHORD <b>✦</b></span></footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
