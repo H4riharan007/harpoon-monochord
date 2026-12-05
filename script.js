@@ -823,6 +823,9 @@
   document.addEventListener("keydown", handleKeyDown);
   document.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", () => keys.clear());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) keys.clear();
+  });
   document.getElementById("pause-button").addEventListener("click", () => {
     if (state.won) return;
     state.paused = !state.paused;
