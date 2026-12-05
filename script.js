@@ -41,7 +41,9 @@
     { x: 755, y: 465, width: 390, height: 160, kind: "island" },
     { x: 920, y: 420, width: 180, height: 45, kind: "destination" }
   ];
-  const player = { x: PLAYER_START.x, y: PLAYER_START.y, width: 28, height: 39, vx: 0, vy: 0, grounded: false, facing: 1, walkTime: 0 };
+  const bridgeCarriage = { x: 497, y: 402, width: 86, height: 26, kind: "carriage" };
+  const collisionPlatforms = [...platforms, bridgeCarriage];
+  const player = { x: PLAYER_START.x, y: PLAYER_START.y, width: 28, height: 39, vx: 0, vy: 0, grounded: false, groundPlatform: null, facing: 1, walkTime: 0 };
   const collectibles = [
     { x: 292, y: 450, phase: .2, collected: false },
     { x: 528, y: 374, phase: 2.1, collected: false },
@@ -100,6 +102,10 @@
     ui.tutorialMessage.textContent = tutorials[state.tutorial];
     ui.tutorialStep.textContent = `${String(state.tutorial + 1).padStart(2, "0")} / 06`;
     state.tutorialElapsed = 0;
+  }
+
+  function syncBridgeCarriage() {
+    bridgeCarriage.x = platforms[1].x + state.division * platforms[1].width - bridgeCarriage.width / 2;
   }
 
   function advanceObjective() {
@@ -191,6 +197,7 @@
     if (state.tuning || (!player.grounded && state.coyoteTimer <= 0)) return false;
     player.vy = -WORLD.jumpSpeed;
     player.grounded = false;
+    player.groundPlatform = null;
     state.coyoteTimer = 0;
     state.checkpoint = { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" };
     ui.checkpointStatus.textContent = "START";
@@ -274,6 +281,7 @@
     player.vx = 0;
     player.vy = 0;
     player.grounded = false;
+    player.groundPlatform = null;
     player.facing = 1;
     ui.objectives.forEach((item, index) => {
       item.classList.toggle("active", index === 0);
@@ -293,6 +301,7 @@
     ui.nextPhase.style.opacity = "";
     showTutorial(0);
     updateRatio();
+    syncBridgeCarriage();
     setPrompt("A gentle breeze carries you into the clouds.");
   }
 
@@ -352,7 +361,10 @@
     if (state.tuning) {
       const direction = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
       if (direction !== 0) {
+        const previousX = bridgeCarriage.x;
         state.division = Math.max(.22, Math.min(.72, state.division + direction * dt * .34));
+        syncBridgeCarriage();
+        if (player.groundPlatform === bridgeCarriage) player.x += bridgeCarriage.x - previousX;
         const ratio = state.division / (1 - state.division);
         state.tuned = Math.abs(ratio - .5) <= .045;
         if (state.tuned) setPrompt("That's the 1 : 2 sweet spot! Press E to lock it in.");
@@ -377,19 +389,22 @@
     player.vy += WORLD.gravity * dt;
     player.y += player.vy * dt;
     player.grounded = false;
-    for (const platform of platforms) {
+    player.groundPlatform = null;
+    for (const platform of collisionPlatforms) {
       const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
       const crossedTop = previousBottom <= platform.y && player.y + player.height >= platform.y;
       if (overlapsX && crossedTop && player.vy >= 0) {
         player.y = platform.y - player.height;
         player.vy = 0;
         player.grounded = true;
+        player.groundPlatform = platform;
       }
     }
     if (player.y > WORLD.height + 80) {
       player.x = state.checkpoint.x;
       player.y = state.checkpoint.y;
       player.vy = 0;
+      player.groundPlatform = null;
       state.score = Math.max(700, state.score - 50);
       setPrompt(`The clouds caught you. Back to ${state.checkpoint.label.toLowerCase()}.`);
     }
@@ -614,17 +629,31 @@
       ctx.arc(x + 2, platform.y + 4, 1.1, 0, Math.PI * 2);
       ctx.fill();
     }
-    const sliderX = platform.x + state.division * platform.width - 36;
+    drawBridgeSupports(platform);
+  }
+
+  function drawBridgeCarriage() {
+    const x = bridgeCarriage.x;
+    const y = bridgeCarriage.y;
+    ctx.fillStyle = "rgba(57,62,54,.22)";
+    ctx.fillRect(x + 4, y + 9, bridgeCarriage.width - 8, 8);
     ctx.fillStyle = "#a77d50";
-    ctx.fillRect(sliderX, platform.y + 1, 72, 7);
+    ctx.fillRect(x, y + 1, bridgeCarriage.width, 8);
     ctx.fillStyle = "#d8b27d";
-    ctx.fillRect(sliderX + 2, platform.y + 1, 68, 3);
+    ctx.fillRect(x + 2, y + 1, bridgeCarriage.width - 4, 3);
     ctx.fillStyle = "#806243";
     ctx.beginPath();
-    ctx.arc(sliderX + 7, platform.y + 4, 1.3, 0, Math.PI * 2);
-    ctx.arc(sliderX + 65, platform.y + 4, 1.3, 0, Math.PI * 2);
+    ctx.arc(x + 8, y + 5, 1.5, 0, Math.PI * 2);
+    ctx.arc(x + bridgeCarriage.width - 8, y + 5, 1.5, 0, Math.PI * 2);
     ctx.fill();
-    drawBridgeSupports(platform);
+    ctx.strokeStyle = "#97764f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 12, y + 11);
+    ctx.lineTo(x + 12, y + 16);
+    ctx.moveTo(x + bridgeCarriage.width - 12, y + 11);
+    ctx.lineTo(x + bridgeCarriage.width - 12, y + 16);
+    ctx.stroke();
   }
 
   function drawGrassAndFlowers(platform) {
@@ -985,6 +1014,7 @@
     drawSky();
     drawDecoration();
     platforms.forEach(drawPlatform);
+    drawBridgeCarriage();
     drawCollectibles();
     drawCheckpoint();
     drawWinch();
