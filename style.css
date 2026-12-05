@@ -40,6 +40,7 @@ button { font: inherit; }
 .status-dot, .footer-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #75ad88; box-shadow: 0 0 0 3px rgba(117, 173, 136, .13); }
 .icon-button { display: grid; width: 35px; height: 35px; place-items: center; color: #60736e; background: rgba(255,255,255,.55); border: 1px solid #e3e5db; border-radius: 50%; cursor: pointer; font-size: 16px; transition: background .2s, transform .2s; }
 .icon-button:hover { background: white; transform: translateY(-1px); }
+.sound-button { font-size: 15px; }
 .restart-button { font-size: 21px; }
 
 .game-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; gap: 25px; padding: 26px 0 20px; }

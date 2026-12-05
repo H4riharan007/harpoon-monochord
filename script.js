@@ -25,7 +25,8 @@
     pauseOverlay: document.getElementById("pause-overlay"),
     victoryOverlay: document.getElementById("victory-overlay"),
     unlockMessage: document.getElementById("unlock-message"),
-    nextPhase: document.getElementById("next-phase-button")
+    nextPhase: document.getElementById("next-phase-button"),
+    soundToggle: document.getElementById("sound-toggle")
   };
 
   const WORLD = { width: 1100, height: 600, gravity: 1550, moveSpeed: 245, jumpSpeed: 560 };
@@ -54,6 +55,7 @@
   ];
   const keys = new Set();
   let audioContext = null;
+  let audioMuted = false;
   const state = {
     completed: 0,
     tutorial: 0,
@@ -140,8 +142,14 @@
     }
   }
 
+  function updateSoundToggle() {
+    ui.soundToggle.textContent = audioMuted ? "♪×" : "♪";
+    ui.soundToggle.setAttribute("aria-label", audioMuted ? "Unmute game sounds" : "Mute game sounds");
+    ui.soundToggle.title = audioMuted ? "Unmute game sounds" : "Mute game sounds";
+  }
+
   function playTone(frequency, duration, volume) {
-    if (!audioContext || audioContext.state === "closed") return;
+    if (audioMuted || !audioContext || audioContext.state === "closed") return;
     const start = audioContext.currentTime;
     const oscillator = audioContext.createOscillator();
     const envelope = audioContext.createGain();
@@ -982,6 +990,19 @@
   });
   document.getElementById("restart-button").addEventListener("click", restart);
   document.getElementById("replay-button").addEventListener("click", restart);
+  ui.soundToggle.addEventListener("click", () => {
+    audioMuted = !audioMuted;
+    try {
+      localStorage.setItem("harpoon-monochord-muted", String(audioMuted));
+    } catch (error) {
+      console.warn("Could not save audio preference.", error);
+    }
+    updateSoundToggle();
+    if (!audioMuted) {
+      ensureAudio();
+      playTone(523, .12, .03);
+    }
+  });
   ui.nextPhase.addEventListener("click", () => {
     state.unlocked = true;
     try { localStorage.setItem("harpoon-monochord-phase-2-unlocked", "true"); }
@@ -994,6 +1015,9 @@
 
   try { state.unlocked = localStorage.getItem("harpoon-monochord-phase-2-unlocked") === "true"; }
   catch (error) { console.warn("Could not read saved phase progress.", error); }
+  try { audioMuted = localStorage.getItem("harpoon-monochord-muted") === "true"; }
+  catch (error) { console.warn("Could not read audio preference.", error); }
+  updateSoundToggle();
   updateRatio();
   requestAnimationFrame(frame);
 })();
