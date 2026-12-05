@@ -26,6 +26,8 @@
   };
 
   const WORLD = { width: 1100, height: 600, gravity: 1550, moveSpeed: 245, jumpSpeed: 560 };
+  const JUMP_BUFFER_DURATION = 0.14;
+  const COYOTE_DURATION = 0.11;
   const OBJECTIVES = 5;
   const PLAYER_START = { x: 120, y: 430 };
   const platforms = [
@@ -48,6 +50,8 @@
     tutorial: 0,
     tutorialElapsed: 0,
     jumpUsed: false,
+    jumpBuffer: 0,
+    coyoteTimer: 0,
     winchActive: false,
     tuning: false,
     tuned: false,
@@ -111,6 +115,18 @@
 
   function setPrompt(text) { ui.scenePrompt.textContent = text; }
 
+  function tryJump() {
+    if (state.tuning || (!player.grounded && state.coyoteTimer <= 0)) return false;
+    player.vy = -WORLD.jumpSpeed;
+    player.grounded = false;
+    state.coyoteTimer = 0;
+    state.jumpBuffer = 0;
+    state.jumpUsed = true;
+    if (state.completed === 1 && state.tutorial < 2) showTutorial(2);
+    setPrompt("Nice and easy — land on the wooden bridge.");
+    return true;
+  }
+
   function targetNearWinch() {
     return Math.abs((player.x + player.width / 2) - 836) < 70 && Math.abs(player.y + player.height - 465) < 85;
   }
@@ -159,6 +175,8 @@
   function restart() {
     state.completed = 0;
     state.jumpUsed = false;
+    state.jumpBuffer = 0;
+    state.coyoteTimer = 0;
     state.winchActive = false;
     state.tuning = false;
     state.tuned = false;
@@ -209,12 +227,9 @@
     if ((key === "r") && !event.repeat) { restart(); return; }
     if (state.paused || state.won || event.repeat) return;
     keys.add(key);
-    if (["arrowup", "w", " "].includes(key) && player.grounded && !state.tuning) {
-      player.vy = -WORLD.jumpSpeed;
-      player.grounded = false;
-      state.jumpUsed = true;
-      if (state.completed === 1 && state.tutorial < 2) showTutorial(2);
-      setPrompt("Nice and easy — land on the wooden bridge.");
+    if (["arrowup", "w", " "].includes(key) && !state.tuning) {
+      state.jumpBuffer = JUMP_BUFFER_DURATION;
+      tryJump();
     }
     if (key === "e") {
       if (state.completed >= 3 && targetNearWinch()) activateWinch();
@@ -229,6 +244,10 @@
     if (state.paused) return;
 
     state.time += dt;
+    state.jumpBuffer = Math.max(0, state.jumpBuffer - dt);
+    state.coyoteTimer = player.grounded
+      ? COYOTE_DURATION
+      : Math.max(0, state.coyoteTimer - dt);
     state.tutorialElapsed += dt;
     if (state.toastTimer > 0) {
       state.toastTimer -= dt;
@@ -258,6 +277,7 @@
       player.vx = 0;
       return;
     }
+    if (state.jumpBuffer > 0) tryJump();
 
     const horizontal = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
     player.vx = horizontal * WORLD.moveSpeed;
