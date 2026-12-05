@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
   const ui = {
     objectives: Array.from(document.querySelectorAll(".objective")),
+    objectivesList: document.getElementById("objectives"),
     progressCount: document.getElementById("progress-count"),
     progressFill: document.getElementById("progress-fill"),
     currentRatio: document.getElementById("current-ratio"),
@@ -27,28 +28,62 @@
     victoryOverlay: document.getElementById("victory-overlay"),
     unlockMessage: document.getElementById("unlock-message"),
     nextPhase: document.getElementById("next-phase-button"),
-    soundToggle: document.getElementById("sound-toggle")
+    soundToggle: document.getElementById("sound-toggle"),
+    phaseMeta: document.getElementById("phase-meta"),
+    phaseName: document.getElementById("phase-name"),
+    targetRatio: document.getElementById("target-ratio"),
+    meterTarget: document.querySelector(".meter-target")
   };
 
   const WORLD = { width: 1100, height: 600, gravity: 1550, moveSpeed: 245, jumpSpeed: 560 };
   const JUMP_BUFFER_DURATION = 0.14;
   const COYOTE_DURATION = 0.11;
-  const OBJECTIVES = 5;
-  const PLAYER_START = { x: 120, y: 430 };
-  const platforms = [
-    { x: -30, y: 470, width: 355, height: 150, kind: "island" },
-    { x: 345, y: 402, width: 390, height: 26, kind: "bridge" },
-    { x: 755, y: 465, width: 390, height: 160, kind: "island" },
-    { x: 920, y: 420, width: 180, height: 45, kind: "destination" }
+  const PHASES = [
+    {
+      level: 1,
+      phase: 1,
+      phaseCount: 20,
+      name: "First Flight",
+      target: { left: 1, right: 2 },
+      initialDivision: .5,
+      start: { x: 120, y: 430 },
+      winch: { x: 814, y: 465 },
+      landmarks: { exploreX: 260, bridgeLeft: 345, bridgeRight: 735, bridgeTop: 402, assemblyX: 790, checkpointX: 410 },
+      objectives: [
+        { label: "Explore the starting platform" },
+        { label: "Hop onto the wooden bridge" },
+        { label: "Find the monochord assembly" },
+        { label: "Wake up the winch", key: "E" },
+        { label: "Tune the string to 1 : 2" }
+      ],
+      completionMessages: [
+        "Starting platform explored!",
+        "Bridge reached!",
+        "Monochord assembly found!",
+        "Winch activated!",
+        "String tuned to 1 : 2!"
+      ],
+      platforms: [
+        { x: -30, y: 470, width: 355, height: 150, kind: "island" },
+        { x: 345, y: 402, width: 390, height: 26, kind: "bridge" },
+        { x: 755, y: 465, width: 390, height: 160, kind: "island" },
+        { x: 920, y: 420, width: 180, height: 45, kind: "destination" }
+      ],
+      collectibles: [
+        { x: 292, y: 450, phase: .2 },
+        { x: 528, y: 374, phase: 2.1 },
+        { x: 986, y: 391, phase: 4.2 }
+      ]
+    }
   ];
+  let activePhase = PHASES[0];
+  const OBJECTIVES = activePhase.objectives.length;
+  const PLAYER_START = activePhase.start;
+  const platforms = activePhase.platforms.map(platform => ({ ...platform }));
   const bridgeCarriage = { x: 497, y: 402, width: 86, height: 26, kind: "carriage" };
   const collisionPlatforms = [...platforms, bridgeCarriage];
   const player = { x: PLAYER_START.x, y: PLAYER_START.y, width: 28, height: 39, vx: 0, vy: 0, grounded: false, groundPlatform: null, facing: 1, walkTime: 0 };
-  const collectibles = [
-    { x: 292, y: 450, phase: .2, collected: false },
-    { x: 528, y: 374, phase: 2.1, collected: false },
-    { x: 986, y: 391, phase: 4.2, collected: false }
-  ];
+  const collectibles = activePhase.collectibles.map(chime => ({ ...chime, collected: false }));
   const clouds = [
     { x: 100, y: 104, scale: 1.0, speed: 5 },
     { x: 430, y: 174, scale: .72, speed: 8 },
@@ -89,23 +124,45 @@
     "Press E near the winch to interact.",
     "Adjust the bridge to divide the string into a 1:2 ratio."
   ];
-  const objectiveMessages = [
-    "Starting platform explored!",
-    "Bridge reached!",
-    "Monochord assembly found!",
-    "Winch activated!",
-    "String tuned to 1 : 2!"
-  ];
-
   function showTutorial(index) {
     state.tutorial = Math.max(0, Math.min(index, tutorials.length - 1));
-    ui.tutorialMessage.textContent = tutorials[state.tutorial];
-    ui.tutorialStep.textContent = `${String(state.tutorial + 1).padStart(2, "0")} / 06`;
+    ui.tutorialMessage.textContent = state.tutorial === 5
+      ? `Adjust the bridge to divide the string into a ${activePhase.target.left}:${activePhase.target.right} ratio.`
+      : tutorials[state.tutorial];
+    ui.tutorialStep.textContent = `${String(state.tutorial + 1).padStart(2, "0")} / ${String(tutorials.length).padStart(2, "0")}`;
     state.tutorialElapsed = 0;
   }
 
+  function renderObjectives() {
+    ui.objectivesList.replaceChildren();
+    ui.objectives = activePhase.objectives.map((objective, index) => {
+      const item = document.createElement("li");
+      item.className = `objective${index === 0 ? " active" : ""}`;
+      item.dataset.objective = String(index);
+      const check = document.createElement("span");
+      check.className = "objective-check";
+      const label = document.createElement("span");
+      label.textContent = objective.label;
+      if (objective.key) {
+        const key = document.createElement("kbd");
+        key.textContent = objective.key;
+        label.append(" ", key);
+      }
+      item.append(check, label);
+      ui.objectivesList.appendChild(item);
+      return item;
+    });
+  }
+
+  function renderPhaseHeader() {
+    ui.phaseMeta.innerHTML = `LEVEL ${activePhase.level} <i>•</i> PHASE ${activePhase.phase} OF ${activePhase.phaseCount}`;
+    ui.phaseName.textContent = activePhase.name;
+    renderObjectives();
+  }
+
   function syncBridgeCarriage() {
-    bridgeCarriage.x = platforms[1].x + state.division * platforms[1].width - bridgeCarriage.width / 2;
+    const bridge = platforms.find(platform => platform.kind === "bridge");
+    bridgeCarriage.x = bridge.x + state.division * bridge.width - bridgeCarriage.width / 2;
   }
 
   function advanceObjective() {
@@ -117,7 +174,7 @@
     ui.progressCount.textContent = `${state.completed} / ${OBJECTIVES}`;
     ui.progressFill.style.width = `${(state.completed / OBJECTIVES) * 100}%`;
     if (state.completed < OBJECTIVES) ui.objectives[state.completed].classList.add("active");
-    ui.toastMessage.textContent = objectiveMessages[completedIndex];
+    ui.toastMessage.textContent = activePhase.completionMessages[completedIndex];
     ui.objectiveToast.classList.add("visible");
     state.toastTimer = 2.6;
     if (state.completed === OBJECTIVES) completePhase();
@@ -210,14 +267,19 @@
   }
 
   function targetNearWinch() {
-    return Math.abs((player.x + player.width / 2) - 836) < 70 && Math.abs(player.y + player.height - 465) < 85;
+    return Math.abs((player.x + player.width / 2) - (activePhase.winch.x + 22)) < 70
+      && Math.abs(player.y + player.height - activePhase.winch.y) < 85;
   }
 
   function updateRatio() {
     const left = Math.max(1, Math.round(state.division * 300));
     const right = Math.max(1, Math.round((1 - state.division) * 300));
     const gcd = greatestCommonDivisor(left, right);
-    const ratioText = state.tuned ? "1 <span>:</span> 2" : `${Math.round(left / gcd)} <span>:</span> ${Math.round(right / gcd)}`;
+    const ratioText = state.tuned
+      ? `${activePhase.target.left} <span>:</span> ${activePhase.target.right}`
+      : `${Math.round(left / gcd)} <span>:</span> ${Math.round(right / gcd)}`;
+    ui.targetRatio.innerHTML = `${activePhase.target.left} <span>:</span> ${activePhase.target.right}`;
+    ui.meterTarget.style.left = `calc(${activePhase.target.left / (activePhase.target.left + activePhase.target.right) * 100}% - 5px)`;
     ui.currentRatio.innerHTML = ratioText;
     ui.meterKnob.style.left = `${state.division * 100}%`;
     ui.stringMeter.classList.toggle("tuned", state.tuned);
@@ -266,7 +328,7 @@
     state.winchActive = false;
     state.tuning = false;
     state.tuned = false;
-    state.division = .5;
+    state.division = activePhase.initialDivision;
     state.paused = false;
     state.won = false;
     state.time = 0;
@@ -287,7 +349,7 @@
       item.classList.toggle("active", index === 0);
       item.classList.remove("done");
     });
-    ui.progressCount.textContent = "0 / 5";
+    ui.progressCount.textContent = `0 / ${OBJECTIVES}`;
     ui.progressFill.style.width = "0%";
     document.querySelector(".winch-status").classList.remove("active");
     ui.winchStatus.textContent = "WINCH STANDBY";
@@ -366,8 +428,9 @@
         syncBridgeCarriage();
         if (player.groundPlatform === bridgeCarriage) player.x += bridgeCarriage.x - previousX;
         const ratio = state.division / (1 - state.division);
-        state.tuned = Math.abs(ratio - .5) <= .045;
-        if (state.tuned) setPrompt("That's the 1 : 2 sweet spot! Press E to lock it in.");
+        const targetRatio = activePhase.target.left / activePhase.target.right;
+        state.tuned = Math.abs(ratio - targetRatio) <= .045;
+        if (state.tuned) setPrompt(`That's the ${activePhase.target.left} : ${activePhase.target.right} sweet spot! Press E to lock it in.`);
         else if (state.tutorial === 5) setPrompt("Follow the green marker. A moves the division left; D moves it right.");
         updateRatio();
       }
@@ -411,19 +474,21 @@
 
     collectNearbyChimes();
     const center = player.x + player.width / 2;
-    if (state.completed === 0 && center > 260) {
+    if (state.completed === 0 && center > activePhase.landmarks.exploreX) {
       advanceObjective();
       showTutorial(1);
       setPrompt("Lovely. The bridge is just a little hop away.");
     }
-    if (state.completed === 1 && state.jumpUsed && player.grounded && player.y + player.height <= 402 && center >= 345 && center <= 735) {
-      state.checkpoint = { x: 410, y: 402 - player.height, label: "WOODEN BRIDGE" };
+    if (state.completed === 1 && state.jumpUsed && player.grounded
+      && player.y + player.height <= activePhase.landmarks.bridgeTop
+      && center >= activePhase.landmarks.bridgeLeft && center <= activePhase.landmarks.bridgeRight) {
+      state.checkpoint = { x: activePhase.landmarks.checkpointX, y: activePhase.landmarks.bridgeTop - player.height, label: "WOODEN BRIDGE" };
       ui.checkpointStatus.textContent = state.checkpoint.label;
       advanceObjective();
       showTutorial(4);
       setPrompt("Bridge reached! Your checkpoint is saved here.");
     }
-    if (state.completed === 2 && center > 790) {
+    if (state.completed === 2 && center > activePhase.landmarks.assemblyX) {
       advanceObjective();
       showTutorial(4);
       setPrompt("The winch is right here. Press E to wake it up.");
@@ -434,8 +499,8 @@
     if (state.completed === 1 && state.jumpUsed && player.grounded && state.tutorial === 2) {
       showTutorial(3);
     }
-    if (state.completed === 1 && player.grounded && state.jumpUsed && player.x < 330) setPrompt("Try jumping right onto the wooden bridge.");
-    if (state.completed === 2 && player.x < 765) setPrompt("Keep heading right along the wooden bridge.");
+    if (state.completed === 1 && player.grounded && state.jumpUsed && player.x < activePhase.landmarks.bridgeLeft - 15) setPrompt("Try jumping right onto the wooden bridge.");
+    if (state.completed === 2 && player.x < activePhase.landmarks.bridgeRight + 30) setPrompt("Keep heading right along the wooden bridge.");
   }
 
   function drawSky() {
@@ -715,7 +780,7 @@
   }
 
   function drawWinch() {
-    const x = 814, y = 465;
+    const { x, y } = activePhase.winch;
     ctx.save();
     ctx.translate(x, y);
 
@@ -826,22 +891,24 @@
 
   function drawCheckpoint() {
     if (state.checkpoint.label === "START") return;
+    const checkpointX = activePhase.landmarks.checkpointX;
+    const bridgeTop = activePhase.landmarks.bridgeTop;
     ctx.strokeStyle = "#80694f";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(410, 402);
-    ctx.lineTo(410, 363);
+    ctx.moveTo(checkpointX, bridgeTop);
+    ctx.lineTo(checkpointX, bridgeTop - 39);
     ctx.stroke();
     ctx.fillStyle = "#87ad8e";
     ctx.beginPath();
-    ctx.moveTo(411, 364);
-    ctx.lineTo(430, 370);
-    ctx.lineTo(411, 376);
+    ctx.moveTo(checkpointX + 1, bridgeTop - 38);
+    ctx.lineTo(checkpointX + 20, bridgeTop - 32);
+    ctx.lineTo(checkpointX + 1, bridgeTop - 26);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#f4e3b1";
     ctx.beginPath();
-    ctx.arc(410, 361, 3, 0, Math.PI * 2);
+    ctx.arc(checkpointX, bridgeTop - 41, 3, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1076,6 +1143,7 @@
   try { audioMuted = localStorage.getItem("harpoon-monochord-muted") === "true"; }
   catch (error) { console.warn("Could not read audio preference.", error); }
   updateSoundToggle();
+  renderPhaseHeader();
   updateRatio();
   requestAnimationFrame(frame);
 })();

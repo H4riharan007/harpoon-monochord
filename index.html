@@ -15,8 +15,8 @@
         <span>HARP<span class="brand-light">OON</span> <span class="brand-light">MONOCHORD</span></span>
       </a>
       <div class="phase-heading">
-        <span class="eyebrow">LEVEL 1 <i>•</i> PHASE 1 OF 20</span>
-        <h1>First Flight</h1>
+        <span class="eyebrow" id="phase-meta">LEVEL 1 <i>•</i> PHASE 1 OF 20</span>
+        <h1 id="phase-name">First Flight</h1>
       </div>
       <div class="header-actions">
         <span class="sky-status"><span class="status-dot"></span> CALM SKIES</span>
@@ -32,18 +32,12 @@
           <div class="panel-kicker"><span class="kicker-icon">✳</span> YOUR FLIGHT PLAN</div>
           <div class="progress-label"><span>PHASE PROGRESS</span><strong id="progress-count">0 / 5</strong></div>
           <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-          <ol class="objectives" id="objectives">
-            <li class="objective active" data-objective="0"><span class="objective-check"></span><span>Explore the starting platform</span></li>
-            <li class="objective" data-objective="1"><span class="objective-check"></span><span>Hop onto the wooden bridge</span></li>
-            <li class="objective" data-objective="2"><span class="objective-check"></span><span>Find the monochord assembly</span></li>
-            <li class="objective" data-objective="3"><span class="objective-check"></span><span>Wake up the winch <kbd>E</kbd></span></li>
-            <li class="objective" data-objective="4"><span class="objective-check"></span><span>Tune the string to 1 : 2</span></li>
-          </ol>
+          <ol class="objectives" id="objectives"></ol>
         </section>
 
         <section class="panel instrument-panel">
           <div class="panel-kicker"><span class="kicker-icon">⌁</span> MONOCHORD</div>
-          <div class="ratio-row"><span>Target ratio</span><strong>1 <span>:</span> 2</strong></div>
+          <div class="ratio-row"><span>Target ratio</span><strong id="target-ratio">1 <span>:</span> 2</strong></div>
           <div class="ratio-row"><span>Current ratio</span><strong id="current-ratio">— <span>:</span> —</strong></div>
           <div class="string-meter" aria-label="String division indicator">
             <span class="meter-rail"></span>
