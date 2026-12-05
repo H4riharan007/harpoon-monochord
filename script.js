@@ -226,6 +226,8 @@
   function handleKeyUp(event) { keys.delete(event.key.toLowerCase()); }
 
   function update(dt) {
+    if (state.paused) return;
+
     state.time += dt;
     state.tutorialElapsed += dt;
     if (state.toastTimer > 0) {
@@ -238,7 +240,7 @@
       if (cloud.x > WORLD.width + 120) cloud.x = -150;
     });
 
-    if (state.paused || state.won) {
+    if (state.won) {
       state.shake = Math.max(0, state.shake - dt);
       return;
     }
