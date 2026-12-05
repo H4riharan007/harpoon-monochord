@@ -721,7 +721,10 @@
   }
 
   function drawExplorer() {
-    const bob = player.grounded && Math.abs(player.vx) > 0 ? Math.sin(player.walkTime) * 2 : 0;
+    const moving = player.grounded && Math.abs(player.vx) > 0;
+    const bob = moving ? Math.sin(player.walkTime) * 2 : 0;
+    const stride = moving ? Math.sin(player.walkTime) * 4 : 0;
+    const airborne = !player.grounded;
     const x = Math.round(player.x), y = Math.round(player.y + bob);
     ctx.save();
     ctx.translate(x + player.width / 2, y);
@@ -746,19 +749,32 @@
     ctx.fill();
     ctx.fillStyle = "#ebcc8b";
     ctx.fillRect(-6, 31, 12, 3);
-    ctx.fillStyle = "#537264";
-    ctx.fillRect(-6, 35, 5, 4);
-    ctx.fillRect(2, 35, 5, 4);
+    ctx.strokeStyle = "#537264";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-4, 33);
+    ctx.lineTo(airborne ? -7 : -4 + stride, airborne ? 36 : 39);
+    ctx.moveTo(4, 33);
+    ctx.lineTo(airborne ? 7 : 4 - stride, airborne ? 36 : 39);
+    ctx.stroke();
     ctx.fillStyle = "#594a40";
     ctx.beginPath();
-    ctx.ellipse(-3, 39, 5, 2.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(6, 39, 5, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(airborne ? -8 : -4 + stride, airborne ? 37 : 40, 5, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(airborne ? 8 : 4 - stride, airborne ? 37 : 40, 5, 2.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#c7835e";
-    ctx.fillRect(-12, 23, 4, 11);
+    const armSwing = moving ? Math.sin(player.walkTime + Math.PI) * 3 : 0;
+    ctx.strokeStyle = "#c7835e";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-8, 23);
+    ctx.lineTo(airborne ? -13 : -11 + armSwing, airborne ? 25 : 31);
+    ctx.stroke();
     ctx.fillStyle = "#e1b58d";
-    ctx.fillRect(-13, 30, 5, 4);
+    ctx.beginPath();
+    ctx.arc(airborne ? -13 : -11 + armSwing, airborne ? 25 : 31, 2.6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = "#e7bd97";
     ctx.beginPath();
     ctx.arc(0, 12, 11, 0, Math.PI * 2);
