@@ -188,6 +188,7 @@
         : bridgeLeft + bridgeWidth;
     const winchX = preservePhaseSix ? 835 : movingBridge ? Math.max(835, islandX + 50) : 835;
     const balanceChallenge = phaseNumber === 7;
+    const bridgeAlignment = phaseNumber === 5;
     const spotlightCount = phaseNumber >= 9
       ? ([11, 12, 19, 20].includes(phaseNumber) ? 2 : 1)
       : 0;
@@ -206,6 +207,7 @@
       mechanics: {
         stringLesson: phaseNumber === 3,
         balanceChallenge,
+        bridgeAlignment,
         spotlightCount,
         spotlightEscape: [10, 12, 19].includes(phaseNumber),
         cableRecovery,
@@ -245,6 +247,8 @@
         {
           label: balanceChallenge
               ? `Balance both scales and tune ${ratio[0]} : ${ratio[1]}`
+              : bridgeAlignment
+                ? `Tune ${ratio[0]} : ${ratio[1]} and board the aligned bridge`
               : [10, 12, 19].includes(phaseNumber)
                 ? phaseNumber >= 19
                   ? `Escape two spotlights and tune all ${multiStringCount} strings before the cable snaps`
@@ -267,6 +271,8 @@
         "Winch activated!",
         balanceChallenge
             ? `Both scales balanced at ${ratio[0]} : ${ratio[1]}!`
+            : bridgeAlignment
+              ? "Bridge aligned and boarded!"
             : multiStringCount > 1
               ? `All ${multiStringCount} strings harmonized!`
               : `String tuned to ${ratio[0]} : ${ratio[1]}!`
@@ -363,6 +369,7 @@
     cableBrokenUntil: 0,
     balancePads: new Set(),
     spotlightEscapeComplete: false,
+    bridgeAlignmentComplete: false,
     finalPuzzleSolved: false,
     nextPitchAt: 0,
     checkpoint: savedCheckpoint || { x: PLAYER_START.x, y: PLAYER_START.y, label: "START" },
@@ -439,6 +446,14 @@
     }
   }
 
+  function saveCheckpoint(x, y, label) {
+    state.checkpoint = { x, y, label };
+    ui.checkpointStatus.textContent = label;
+    progress.checkpoints = progress.checkpoints || {};
+    progress.checkpoints[activePhase.phase] = { x, y, label };
+    saveProgress();
+  }
+
   function renderLevelGrid() {
     ui.levelGrid.replaceChildren();
     for (const phase of PHASES) {
@@ -508,9 +523,7 @@
       bridgeCarriage.x = minX + (1 - Math.cos(state.time * .55)) * .5 * (maxX - minX);
       bridgeCarriage.y = bridge.y;
       const riderDelta = bridgeCarriage.x - previousX;
-      const previousPlayerX = player.x;
-      if (state.groundPlatform === bridgeCarriage) player.x += riderDelta;
-      ui.playerPosition.dataset.sync = `${previousX.toFixed(2)}>${bridgeCarriage.x.toFixed(2)};${riderDelta.toFixed(2)};${previousPlayerX.toFixed(2)}>${player.x.toFixed(2)}`;
+      if (player.groundPlatform === bridgeCarriage) player.x += riderDelta;
       return;
     }
     if (activePhase.movingBridge) {
@@ -690,6 +703,7 @@
     const mechanics = activePhase.mechanics;
     if (!mechanics) return true;
     if (mechanics.balanceChallenge && state.balancePads.size < 2) return false;
+    if (mechanics.bridgeAlignment && !state.bridgeAlignmentComplete) return false;
     if (mechanics.spotlightEscape && !state.spotlightEscapeComplete) return false;
     return true;
   }
@@ -703,6 +717,8 @@
     const mechanics = activePhase.mechanics || {};
     if (mechanics.balanceChallenge && state.balancePads.size < 2) {
       setPrompt(`Walk across both marked balance plates (${state.balancePads.size}/2), then return to the winch.`);
+    } else if (mechanics.bridgeAlignment && !state.bridgeAlignmentComplete) {
+      setPrompt("The ratio aligned the bridge. Let the far dock catch you, then jump back onto the moving carriage.");
     } else if (mechanics.spotlightEscape) {
       setPrompt("Cross the spotlight sweep and reach the far dock without being caught.");
     }
@@ -710,6 +726,11 @@
 
   function updatePhaseChallenge(center) {
     const mechanics = activePhase.mechanics || {};
+    if (mechanics.bridgeAlignment && state.finalPuzzleSolved && player.grounded
+      && player.groundPlatform === bridgeCarriage) {
+      state.bridgeAlignmentComplete = true;
+      completeFinalObjectiveIfReady();
+    }
     if (mechanics.balanceChallenge && player.grounded) {
       const [leftPad, rightPad] = balancePlatePositions();
       if (Math.abs(center - leftPad) < 20) state.balancePads.add(0);
@@ -823,6 +844,7 @@
     state.snappedCableCycle = -1;
     state.cableBrokenUntil = 0;
     state.balancePads.clear();
+    state.bridgeAlignmentComplete = false;
     state.spotlightEscapeComplete = false;
     state.finalPuzzleSolved = false;
     state.nextPitchAt = 0;
@@ -1020,16 +1042,20 @@
     if (state.completed === 1 && state.jumpUsed && player.grounded
       && player.y + player.height <= activePhase.landmarks.bridgeTop
       && center >= activePhase.landmarks.bridgeLeft && center <= activePhase.landmarks.bridgeRight) {
-      state.checkpoint = { x: activePhase.landmarks.checkpointX, y: activePhase.landmarks.bridgeTop - player.height, label: "WOODEN BRIDGE" };
-      ui.checkpointStatus.textContent = state.checkpoint.label;
-      progress.checkpoints = progress.checkpoints || {};
-      progress.checkpoints[activePhase.phase] = { x: state.checkpoint.x, y: state.checkpoint.y, label: state.checkpoint.label };
-      saveProgress();
+      if (!(activePhase.mechanics && activePhase.mechanics.bridgeLesson)) {
+        saveCheckpoint(activePhase.landmarks.checkpointX, activePhase.landmarks.bridgeTop - player.height, "WOODEN BRIDGE");
+      }
       advanceObjective();
       showTutorial(4);
-      setPrompt("Bridge reached! Your checkpoint is saved here.");
+      setPrompt(activePhase.mechanics && activePhase.mechanics.bridgeLesson
+        ? "Bridge shuttle boarded! Ride it to the far dock."
+        : "Bridge reached! Your checkpoint is saved here.");
     }
     if (state.completed === 2 && center > activePhase.landmarks.assemblyX) {
+      if (activePhase.mechanics && activePhase.mechanics.bridgeLesson) {
+        const farIsland = platforms.find(platform => platform.kind === "island" && platform.x > activePhase.landmarks.bridgeRight);
+        saveCheckpoint(farIsland.x + 20, farIsland.y - player.height, "CLOUD DOCK");
+      }
       advanceObjective();
       showTutorial(4);
       setPrompt("The winch is right here. Press E to wake it up.");
@@ -1039,9 +1065,6 @@
       ? "BRIDGE SHUTTLE"
       : player.y + player.height <= 410 ? "WOODEN BRIDGE" : center > 755 ? "CLOUD DOCK" : center > 270 ? "ISLAND'S EDGE" : "STARTING ISLAND";
     ui.playerPosition.textContent = `${region} · ${Math.round(center)}`;
-    if (activePhase.mechanics && activePhase.mechanics.bridgeLesson) {
-      ui.playerPosition.dataset.physics = `${player.grounded}:${player.groundPlatform === bridgeCarriage}:${Math.round(player.y + player.height - bridgeCarriage.y)}:${Math.round(bridgeCarriage.x)}`;
-    }
     ui.altitude.textContent = String(Math.max(0, Math.floor((WORLD.height - player.y - player.height) / 10))).padStart(2, "0");
     if (state.completed === 1 && state.jumpUsed && player.grounded && state.tutorial === 2) {
       showTutorial(3);

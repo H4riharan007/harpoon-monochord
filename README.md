@@ -34,7 +34,7 @@ Later phases combine movable bridge carriages, multi-string ratio puzzles, rotat
 
 ## Gameplay mechanics
 
-Reach the winch and press **E** to begin tuning. Hold **A** or **D** to move the string's division point toward the visible target, then press **E** to lock the ratio; multi-string phases require solving each string. The HUD shows the target, live ratio, and guided sweet spot. Phase 7 also requires stepping on both balance plates. In spotlight phases, avoid lingering in a beam; in cable phases, heed the tension warning and wait for a dropped bridge carriage to recover before crossing. The final storm phases add stronger changing wind.
+Phase 2 introduces a moving bridge shuttle: jump aboard, ride it across the gap, then jump onto the far dock. A safe checkpoint is saved after reaching that dock. In Phase 5, tune the 3:4 ratio, land on the far dock, then jump back onto the aligned carriage. Reach a winch and press **E** to begin tuning. Hold **A** or **D** to move the string's division point toward the visible target, then press **E** to lock the ratio; multi-string phases require solving each string. The HUD shows the target, live ratio, and guided sweet spot. Phase 7 also requires stepping on both balance plates. In spotlight phases, avoid lingering in a beam; in cable phases, heed the tension warning and wait for a dropped bridge carriage to recover before crossing. The final storm phases add stronger changing wind.
 
 Existing saves derive the next unlocked phase from recorded phase completions, so prior progress remains usable as the campaign expands.
 
