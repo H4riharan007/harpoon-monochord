@@ -13,6 +13,8 @@
     winchDot: document.getElementById("winch-dot"),
     winchStatus: document.getElementById("winch-status"),
     playerPosition: document.getElementById("player-position"),
+    windArrow: document.getElementById("wind-arrow"),
+    windState: document.getElementById("wind-state"),
     tutorialMessage: document.getElementById("tutorial-message"),
     tutorialStep: document.getElementById("tutorial-step"),
     objectiveToast: document.getElementById("objective-toast"),
@@ -52,6 +54,7 @@
     jumpUsed: false,
     jumpBuffer: 0,
     coyoteTimer: 0,
+    windForce: 0,
     winchActive: false,
     tuning: false,
     tuned: false,
@@ -244,6 +247,9 @@
     if (state.paused) return;
 
     state.time += dt;
+    state.windForce = Math.sin(state.time * .42) * 16;
+    ui.windArrow.textContent = state.windForce > 1.5 ? "→" : state.windForce < -1.5 ? "←" : "·";
+    ui.windState.textContent = Math.abs(state.windForce) > 5 ? "GENTLE BREEZE" : "CALM AIR";
     state.jumpBuffer = Math.max(0, state.jumpBuffer - dt);
     state.coyoteTimer = player.grounded
       ? COYOTE_DURATION
@@ -280,7 +286,8 @@
     if (state.jumpBuffer > 0) tryJump();
 
     const horizontal = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
-    player.vx = horizontal * WORLD.moveSpeed;
+    const windAssist = horizontal !== 0 || !player.grounded ? state.windForce : 0;
+    player.vx = horizontal * WORLD.moveSpeed + windAssist;
     if (horizontal) {
       player.facing = horizontal > 0 ? 1 : -1;
       player.walkTime += dt * 10;
