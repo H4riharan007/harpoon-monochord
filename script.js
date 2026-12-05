@@ -53,6 +53,7 @@
     { x: 335, y: 70, scale: .48, speed: 3 }
   ];
   const keys = new Set();
+  let audioContext = null;
   const state = {
     completed: 0,
     tutorial: 0,
@@ -120,9 +121,46 @@
     ui.victoryOverlay.classList.remove("hidden");
     ui.scenePrompt.textContent = "A perfect first flight. The sky is yours.";
     state.shake = 0;
+    playVictorySound();
   }
 
   function setPrompt(text) { ui.scenePrompt.textContent = text; }
+
+  function ensureAudio() {
+    if (audioContext) return;
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    try {
+      audioContext = new AudioContextConstructor();
+    } catch (error) {
+      console.warn("Could not initialize game audio.", error);
+    }
+    if (audioContext && audioContext.state === "suspended") {
+      audioContext.resume().catch(error => console.warn("Could not resume game audio.", error));
+    }
+  }
+
+  function playTone(frequency, duration, volume) {
+    if (!audioContext || audioContext.state === "closed") return;
+    const start = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(frequency, start);
+    envelope.gain.setValueAtTime(.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(volume, start + .025);
+    envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    oscillator.connect(envelope);
+    envelope.connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + .02);
+  }
+
+  function playVictorySound() {
+    [523, 659, 784].forEach((frequency, index) => {
+      setTimeout(() => playTone(frequency, .32, .035), index * 110);
+    });
+  }
 
   function collectNearbyChimes() {
     const centerX = player.x + player.width / 2;
@@ -131,6 +169,8 @@
       if (chime.collected || Math.hypot(centerX - chime.x, centerY - chime.y) > 24) continue;
       chime.collected = true;
       state.score += 100;
+      playTone(659, .18, .04);
+      setTimeout(() => playTone(880, .22, .035), 75);
       const collected = collectibles.filter(item => item.collected).length;
       ui.chimeCount.textContent = `${collected} / ${collectibles.length}`;
       setPrompt("A sky chime! Your flight score is up by 100.");
@@ -144,6 +184,7 @@
     state.coyoteTimer = 0;
     state.jumpBuffer = 0;
     state.jumpUsed = true;
+    playTone(440, .12, .025);
     if (state.completed === 1 && state.tutorial < 2) showTutorial(2);
     setPrompt("Nice and easy — land on the wooden bridge.");
     return true;
@@ -172,6 +213,8 @@
     if (!state.winchActive) {
       state.winchActive = true;
       state.tuning = true;
+      playTone(294, .2, .035);
+      setTimeout(() => playTone(440, .24, .03), 100);
       ui.winchStatus.textContent = "WINCH ACTIVE · TUNE WITH A / D";
       document.querySelector(".winch-status").classList.add("active");
       advanceObjective();
@@ -186,6 +229,8 @@
     }
     if (state.tuned) {
       state.tuning = false;
+      playTone(523, .35, .04);
+      setTimeout(() => playTone(659, .35, .035), 110);
       ui.winchStatus.textContent = "STRING LOCKED · 1 : 2";
       setPrompt("Beautifully tuned. The sky-whale sings along.");
       advanceObjective();
@@ -251,6 +296,7 @@
     if ((key === "r") && !event.repeat) { restart(); return; }
     if (state.paused || state.won || event.repeat) return;
     keys.add(key);
+    if (["a", "d", "arrowleft", "arrowright", "arrowup", "w", " ", "e"].includes(key)) ensureAudio();
     if (["arrowup", "w", " "].includes(key) && !state.tuning) {
       state.jumpBuffer = JUMP_BUFFER_DURATION;
       tryJump();
